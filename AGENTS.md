@@ -12,7 +12,7 @@
 - Keep candidate selection, dependency calls, aggregation, and filtering in one shared orchestrator. Keep HTTP validation and response construction in the API package.
 - Access inventory, prices, ratings, amenities, and cancellation data through their service interfaces. Restrict complete JSON records to the simulated service implementations and their catalog.
 - Use stable hotel IDs and result ordering. Keep the checked-in catalog synthetic and deterministic. Use fictitious hotel identities and avoid proprietary datasets and code.
-- Preserve the distinctions among missing attributes, false, and zero. Validate constraint field names, operators, JSON types, and ranges. Compare numbers as decimals.
+- Preserve the distinctions among missing attributes, false, and zero. Validate constraint field names, operators, JSON types, and ranges. Compare numbers as decimals. Preserve constraint order and support multiple constraints on the same field.
 - Use ordinary in-process service implementations and straightforward Java types. Keep dependency interfaces suitable for substituting controlled implementations in tests and future experiments.
 
 ## Verification

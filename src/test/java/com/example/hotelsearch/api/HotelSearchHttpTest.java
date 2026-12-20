@@ -29,9 +29,9 @@ class HotelSearchHttpTest {
     void filtersRealCatalogByNormalizedCityAndEveryConstraint() throws Exception {
         var response = search("""
                 {"city":"  AUSTIN  ","constraints":[
-                  {"id":"C1","field":"nightlyPrice","operator":"LTE","value":112},
-                  {"id":"C2","field":"guestRating","operator":"GTE","value":3.5},
-                  {"id":"C3","field":"parking","operator":"EQ","value":false}
+                  {"field":"nightlyPrice","operator":"LTE","value":112},
+                  {"field":"guestRating","operator":"GTE","value":3.5},
+                  {"field":"parking","operator":"EQ","value":false}
                 ]}
                 """);
         assertEquals(200, response.getStatus());
@@ -44,12 +44,27 @@ class HotelSearchHttpTest {
                 """), mapper.readTree(response.getContentAsString()));
     }
 
+    @Test
+    void filtersByBothBoundsOnTheSameField() throws Exception {
+        var response = search("""
+                {"city":"Austin","constraints":[
+                  {"field":"nightlyPrice","operator":"GTE","value":112},
+                  {"field":"nightlyPrice","operator":"LT","value":135.5}
+                ]}
+                """);
+        assertEquals(200, response.getStatus());
+        var hotels = mapper.readTree(response.getContentAsString()).get("hotels");
+        assertEquals(2, hotels.size());
+        assertEquals("austin-01", hotels.get(0).get("id").asText());
+        assertEquals("austin-09", hotels.get(1).get("id").asText());
+    }
+
     @ParameterizedTest
     @CsvSource({"nightlyPrice, LT, 112, 1", "guestRating, GT, 4.5, 2", "freeWifi, EQ, false, 2",
             "parking, EQ, false, 4", "breakfast, EQ, true, 4", "freeCancellation, EQ, true, 5"})
     void acceptsEachPublicFieldName(String field, String operator, String value, int expectedMatches) throws Exception {
         var response = search("""
-                {"city":"Austin","constraints":[{"id":"C1","field":"%s","operator":"%s","value":%s}]}
+                {"city":"Austin","constraints":[{"field":"%s","operator":"%s","value":%s}]}
                 """.formatted(field, operator, value));
         assertEquals(200, response.getStatus());
         assertEquals(expectedMatches, mapper.readTree(response.getContentAsString()).get("hotels").size());
@@ -77,12 +92,12 @@ class HotelSearchHttpTest {
             {"city":"Unknown City","constraints":[]}
             """,
             """
-            {"city":"Austin","constraints":[{"id":"C1","field":"nightlyPrice","operator":"LT","value":0}]}
+            {"city":"Austin","constraints":[{"field":"nightlyPrice","operator":"LT","value":0}]}
             """,
             """
             {"city":"Austin","constraints":[
-              {"id":"C1","field":"nightlyPrice","operator":"LTE","value":111.99999999999999999999},
-              {"id":"C2","field":"parking","operator":"EQ","value":false}
+              {"field":"nightlyPrice","operator":"LTE","value":111.99999999999999999999},
+              {"field":"parking","operator":"EQ","value":false}
             ]}
             """
     })
@@ -110,76 +125,64 @@ class HotelSearchHttpTest {
     @ParameterizedTest
     @ValueSource(strings = {
             """
-            {"field":"guestRating","operator":"EQ","value":4}
+            {"operator":"EQ","value":4}
             """,
             """
-            {"id":null,"field":"guestRating","operator":"EQ","value":4}
+            {"field":"guestRating","value":4}
             """,
             """
-            {"id":"  ","field":"guestRating","operator":"EQ","value":4}
+            {"field":"guestRating","operator":"EQ"}
             """,
             """
-            {"id":1,"field":"guestRating","operator":"EQ","value":4}
+            {"field":"guestRating","operator":"EQ","value":null}
             """,
             """
-            {"id":"C1","operator":"EQ","value":4}
+            {"field":"guestRating","operator":"EQ","value":"4"}
             """,
             """
-            {"id":"C1","field":"guestRating","value":4}
+            {"field":"guestRating","operator":"EQ","value":true}
             """,
             """
-            {"id":"C1","field":"guestRating","operator":"EQ"}
+            {"field":"guestRating","operator":"EQ","value":5.01}
             """,
             """
-            {"id":"C1","field":"guestRating","operator":"EQ","value":null}
+            {"field":"guestRating","operator":"EQ","value":-0.01}
             """,
             """
-            {"id":"C1","field":"guestRating","operator":"EQ","value":"4"}
+            {"field":"nightlyPrice","operator":"LTE","value":-1}
             """,
             """
-            {"id":"C1","field":"guestRating","operator":"EQ","value":true}
+            {"field":"freeWifi","operator":"GT","value":true}
             """,
             """
-            {"id":"C1","field":"guestRating","operator":"EQ","value":5.01}
+            {"field":"freeWifi","operator":"EQ","value":0}
             """,
             """
-            {"id":"C1","field":"guestRating","operator":"EQ","value":-0.01}
+            {"field":"freeWifi","operator":"EQ","value":"false"}
             """,
             """
-            {"id":"C1","field":"nightlyPrice","operator":"LTE","value":-1}
+            {"field":"stars","operator":"EQ","value":4}
             """,
             """
-            {"id":"C1","field":"freeWifi","operator":"GT","value":true}
+            {"field":"GUEST_RATING","operator":"EQ","value":4}
             """,
             """
-            {"id":"C1","field":"freeWifi","operator":"EQ","value":0}
+            {"field":" guestRating ","operator":"EQ","value":4}
             """,
             """
-            {"id":"C1","field":"freeWifi","operator":"EQ","value":"false"}
+            {"field":0,"operator":"EQ","value":4}
             """,
             """
-            {"id":"C1","field":"stars","operator":"EQ","value":4}
+            {"field":"guestRating","operator":"NE","value":4}
             """,
             """
-            {"id":"C1","field":"GUEST_RATING","operator":"EQ","value":4}
+            {"field":"guestRating","operator":" EQ ","value":4}
             """,
             """
-            {"id":"C1","field":" guestRating ","operator":"EQ","value":4}
+            {"field":"guestRating","operator":0,"value":4}
             """,
             """
-            {"id":"C1","field":0,"operator":"EQ","value":4}
-            """,
-            """
-            {"id":"C1","field":"guestRating","operator":"NE","value":4}
-            """,
-            """
-            {"id":"C1","field":"guestRating","operator":" EQ ","value":4}
-            """,
-            """
-            {"id":"C1","field":"guestRating","operator":0,"value":4}
-            """,
-            """
-            {"id":"C1","field":"guestRating","operator":"EQ","value":4,"optional":true}
+            {"field":"guestRating","operator":"EQ","value":4,"optional":true}
             """
     })
     void rejectsInvalidConstraintProperties(String constraint) throws Exception {
@@ -189,11 +192,10 @@ class HotelSearchHttpTest {
     }
 
     @Test
-    void rejectsDuplicateIdsEvenWhenConstraintsDiffer() throws Exception {
+    void rejectsLegacyConstraintIdAsUnknownProperty() throws Exception {
         assertBadRequest("""
                 {"city":"Austin","constraints":[
-                  {"id":"C1","field":"nightlyPrice","operator":"LTE","value":200},
-                  {"id":"C1","field":"parking","operator":"EQ","value":false}
+                  {"id":"C1","field":"nightlyPrice","operator":"LTE","value":200}
                 ]}
                 """);
     }

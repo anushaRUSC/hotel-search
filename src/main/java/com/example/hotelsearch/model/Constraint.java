@@ -2,7 +2,7 @@ package com.example.hotelsearch.model;
 
 import java.math.BigDecimal;
 
-public record Constraint(String id, ConstraintField field, ComparisonOperator operator, Value value) {
+public record Constraint(ConstraintField field, ComparisonOperator operator, Value value) {
     public boolean matches(Hotel hotel) {
         Object observed = field.read(hotel);
         return switch (value) {

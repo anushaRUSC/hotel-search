@@ -19,9 +19,9 @@ paths:
                 value:
                   city: Austin
                   constraints:
-                    - {id: C1, field: nightlyPrice, operator: LTE, value: 112}
-                    - {id: C2, field: guestRating, operator: GTE, value: 3.5}
-                    - {id: C3, field: parking, operator: EQ, value: false}
+                    - {field: nightlyPrice, operator: LTE, value: 112}
+                    - {field: guestRating, operator: GTE, value: 3.5}
+                    - {field: parking, operator: EQ, value: false}
               cityOnly:
                 summary: All hotels in Seattle
                 value:
@@ -55,7 +55,7 @@ paths:
                     hotels: []
                     warnings: []
         '400':
-          description: Malformed JSON or invalid request. Unsupported fields or operators, unknown properties, duplicate constraint IDs, missing required properties, and invalid values return this status.
+          description: Malformed JSON or invalid request. Unsupported fields or operators, unknown properties, missing required properties, and invalid values return this status.
           content:
             application/problem+json:
               schema:
@@ -64,7 +64,7 @@ paths:
                 type: about:blank
                 title: Bad Request
                 status: 400
-                detail: 'constraints[1]: duplicate constraint ID: C1'
+                detail: 'constraints[0]: guestRating must be between 0 and 5'
                 instance: /hotels/search
 components:
   schemas:
@@ -79,18 +79,14 @@ components:
           description: Nonblank city name. Matching ignores case and surrounding whitespace.
         constraints:
           type: array
-          description: All constraints are mandatory. Supply an empty array for a city-only search. IDs must be unique within this array and are compared exactly, including case and whitespace.
+          description: Every constraint must match. The API preserves array order and accepts multiple constraints on the same field. Supply an empty array for a city-only search.
           items:
             $ref: '#/components/schemas/SearchConstraint'
     SearchConstraint:
       type: object
       additionalProperties: false
-      required: [id, field, operator, value]
+      required: [field, operator, value]
       properties:
-        id:
-          type: string
-          pattern: '\S'
-          description: Nonblank caller-provided ID preserved verbatim.
         field:
           $ref: '#/components/schemas/ConstraintField'
         operator:

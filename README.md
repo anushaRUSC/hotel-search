@@ -23,7 +23,7 @@ mvn -version
 
 ## Search
 
-Send JSON to `POST /hotels/search`. City matching ignores case and surrounding whitespace. All supplied constraints must match. Pass `constraints: []` for a city-only search. Each constraint needs a nonblank ID that is unique in the request. IDs are preserved verbatim and compared exactly. See the [OpenAPI specification](docs/openapi.yaml) for the full contract.
+Send JSON to `POST /hotels/search`. City matching ignores case and surrounding whitespace. Each constraint contains `field`, `operator`, and `value`. The API preserves constraint order and requires every constraint to match, including when multiple constraints use the same field. Pass `constraints: []` for a city-only search. See the [OpenAPI specification](docs/openapi.yaml) for the full contract.
 
 ```sh
 curl --json '{"city":"Seattle","constraints":[]}' http://localhost:8080/hotels/search
@@ -33,14 +33,14 @@ curl --json '{"city":"Seattle","constraints":[]}' http://localhost:8080/hotels/s
 curl --json '{
   "city": "Austin",
   "constraints": [
-    {"id": "C1", "field": "nightlyPrice", "operator": "LTE", "value": 112},
-    {"id": "C2", "field": "guestRating", "operator": "GTE", "value": 3.5},
-    {"id": "C3", "field": "parking", "operator": "EQ", "value": false}
+    {"field": "nightlyPrice", "operator": "LTE", "value": 112},
+    {"field": "guestRating", "operator": "GTE", "value": 3.5},
+    {"field": "parking", "operator": "EQ", "value": false}
   ]
 }' http://localhost:8080/hotels/search
 ```
 
-The second request returns `austin-01`, Pecan Switch House. A successful response has `status: "SUCCESS"`, a `hotels` array in hotel ID order, and an empty `warnings` array. A search with no matches returns `{"status":"SUCCESS","hotels":[],"warnings":[]}` with HTTP 200. Malformed JSON, unknown request properties at either level, and invalid search criteria return HTTP 400 with a problem details response.
+The second request returns `austin-01`, Pecan Switch House. A successful response has `status: "SUCCESS"`, a `hotels` array in hotel ID order, and an empty `warnings` array. A search with no matches returns `{"status":"SUCCESS","hotels":[],"warnings":[]}` with HTTP 200. Malformed JSON, unknown request properties at either level, and invalid search criteria return HTTP 400 with a problem details response. Clients using the previous request format must remove `id` from each constraint to avoid HTTP 400.
 
 | Constraint fields | JSON value | Operators |
 | --- | --- | --- |

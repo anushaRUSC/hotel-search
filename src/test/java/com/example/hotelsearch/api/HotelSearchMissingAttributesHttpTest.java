@@ -44,8 +44,8 @@ class HotelSearchMissingAttributesHttpTest {
     void includesNullValuesAlongsideObservedFalseAndZero() throws Exception {
         var response = mvc.perform(post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content("""
                 {"city":"Austin","constraints":[
-                  {"id":"zero-price","field":"nightlyPrice","operator":"EQ","value":0},
-                  {"id":"no-parking","field":"parking","operator":"EQ","value":false}
+                  {"field":"nightlyPrice","operator":"EQ","value":0},
+                  {"field":"parking","operator":"EQ","value":false}
                 ]}
                 """)).andReturn().getResponse();
         assertEquals(200, response.getStatus());

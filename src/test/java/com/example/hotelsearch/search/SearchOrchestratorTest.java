@@ -72,7 +72,7 @@ class SearchOrchestratorTest {
         assertNull(all.getLast().freeCancellation());
 
         var zero = numeric(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.EQ, "0.00");
-        var noWifi = new Constraint("wifi", ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
+        var noWifi = new Constraint(ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
         var highRating = numeric(ConstraintField.GUEST_RATING, ComparisonOperator.GTE, "4.5");
         assertEquals(List.of(alpha), orchestrator.search(new SearchCriteria("Austin", List.of(zero))));
         assertEquals(List.of(alpha), orchestrator.search(new SearchCriteria("Austin", List.of(noWifi))));
@@ -80,6 +80,6 @@ class SearchOrchestratorTest {
     }
 
     private static Constraint numeric(ConstraintField field, ComparisonOperator operator, String value) {
-        return new Constraint(field.apiName(), field, operator, new NumericValue(new BigDecimal(value)));
+        return new Constraint(field, operator, new NumericValue(new BigDecimal(value)));
     }
 }

@@ -12,7 +12,7 @@ This independent empirical software engineering study asks whether reporting exp
 | B | The failed dependency, the failure reason, and the affected fields |
 | C | Everything in Contract B plus an explicit verification state for each requested constraint |
 
-The planned verification states are `SATISFIED` when available evidence confirms a constraint, `VIOLATED` when available evidence contradicts it, and `UNVERIFIED` when available evidence cannot establish either outcome. The comparison will use the same dataset, search orchestration, and failure conditions for all three contracts. The API response layer will vary the information communicated to the agent. Details such as the experimental response schemas and fault scenarios belong to later milestones.
+Contract C will include an ordered `constraintVerification` array with one entry per requested constraint, in request order. Each entry will contain the complete constraint definition (`field`, `operator`, and `value`) and its `state`. The planned verification states are `SATISFIED` when available evidence confirms a constraint, `VIOLATED` when available evidence contradicts it, and `UNVERIFIED` when available evidence cannot establish either outcome. The comparison will use the same dataset, search orchestration, and failure conditions for all three contracts. The API response layer will vary the information communicated to the agent. Details such as the experimental response schemas and fault scenarios belong to later milestones.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ The service implementations share a catalog loaded from the JSON resource at app
 
 ## Milestone 1 API behavior
 
-`POST /hotels/search` accepts a required nonblank `city` string and a required `constraints` array. City matching ignores case and surrounding whitespace. Each constraint contains a unique, nonblank `id`, a `field`, an `operator`, and a JSON `value`. The parser preserves IDs verbatim in the internal search criteria. Every supplied constraint must match. An empty array performs a city-only search.
+`POST /hotels/search` accepts a required nonblank `city` string and a required `constraints` array. City matching ignores case and surrounding whitespace. Each constraint contains a `field`, an `operator`, and a JSON `value`. The parser preserves the request order in the internal search criteria. Every supplied constraint must match, including when multiple constraints use the same field. An empty array performs a city-only search.
 
 | Fields | Value | Operators |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The service implementations share a catalog loaded from the JSON resource at app
 | `guestRating` | JSON number from 0 through 5, inclusive | `EQ`, `LT`, `LTE`, `GT`, `GTE` |
 | `freeWifi`, `parking`, `breakfast`, `freeCancellation` | JSON boolean | `EQ` |
 
-Field and operator names are case-sensitive. Numeric comparisons use decimal values, so `4` and `4.0` compare as equal. Malformed requests, unknown properties, duplicate IDs, and unsupported field/operator/value combinations return HTTP 400. Parking and breakfast indicate availability.
+Field and operator names are case-sensitive. Numeric comparisons use decimal values, so `4` and `4.0` compare as equal. Malformed requests, unknown properties, and unsupported field/operator/value combinations return HTTP 400. Parking and breakfast indicate availability.
 
 Successful searches return HTTP 200 with `status: "SUCCESS"`, a `hotels` array sorted by hotel ID, and an empty `warnings` array. Searches with zero matches return the same envelope with an empty `hotels` array. Boolean false and numeric zero are observed values. A missing attribute from an otherwise successful lookup excludes the hotel only when that attribute is required by a constraint. A missing, unconstrained attribute on a returned hotel is represented explicitly as JSON `null`. The [OpenAPI specification](docs/openapi.yaml) defines the public contract.
 

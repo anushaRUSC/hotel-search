@@ -13,31 +13,25 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SearchRequestParserTest {
     @Test
-    void preservesConstraintIdsAndConvertsValues() {
+    void preservesConstraintOrderAndConvertsValues() {
         var value = new BigDecimal("111.99999999999999999999");
-        var price = new SearchConstraint(" C1 ", ConstraintField.NIGHTLY_PRICE,
+        var upperPrice = new SearchConstraint(ConstraintField.NIGHTLY_PRICE,
                 ComparisonOperator.LT, DecimalNode.valueOf(value));
-        var parking = new SearchConstraint("C1", ConstraintField.PARKING,
+        var parking = new SearchConstraint(ConstraintField.PARKING,
                 ComparisonOperator.EQ, BooleanNode.FALSE);
+        var lowerPrice = new SearchConstraint(ConstraintField.NIGHTLY_PRICE,
+                ComparisonOperator.GTE, DecimalNode.valueOf(BigDecimal.ZERO));
 
-        var criteria = SearchRequestParser.parse(new HotelSearchRequest(" Austin ", List.of(price, parking)));
+        var criteria = SearchRequestParser.parse(new HotelSearchRequest(" Austin ", List.of(upperPrice, parking, lowerPrice)));
 
         assertEquals("Austin", criteria.city());
         assertEquals(List.of(
-                new Constraint(" C1 ", ConstraintField.NIGHTLY_PRICE, ComparisonOperator.LT, new NumericValue(value)),
-                new Constraint("C1", ConstraintField.PARKING, ComparisonOperator.EQ, new BooleanValue(false))),
+                new Constraint(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.LT, new NumericValue(value)),
+                new Constraint(ConstraintField.PARKING, ComparisonOperator.EQ, new BooleanValue(false)),
+                new Constraint(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.GTE, new NumericValue(BigDecimal.ZERO))),
                 criteria.constraints());
-    }
-
-    @Test
-    void rejectsDuplicateConstraintIds() {
-        var constraint = new SearchConstraint("wifi", ConstraintField.FREE_WIFI,
-                ComparisonOperator.EQ, BooleanNode.TRUE);
-        var request = new HotelSearchRequest("Austin", List.of(constraint, constraint));
-        assertThrows(IllegalArgumentException.class, () -> SearchRequestParser.parse(request));
     }
 }

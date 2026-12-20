@@ -9,7 +9,6 @@ import com.example.hotelsearch.model.SearchCriteria;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashSet;
 
 final class SearchRequestParser {
     private SearchRequestParser() {
@@ -25,14 +24,9 @@ final class SearchRequestParser {
         }
 
         var constraints = new ArrayList<Constraint>();
-        var ids = new HashSet<String>();
         for (var item : request.constraints()) {
             try {
-                var constraint = parseConstraint(item);
-                if (!ids.add(constraint.id())) {
-                    throw new IllegalArgumentException("duplicate constraint ID: " + constraint.id());
-                }
-                constraints.add(constraint);
+                constraints.add(parseConstraint(item));
             } catch (IllegalArgumentException error) {
                 throw new IllegalArgumentException(
                         "constraints[" + constraints.size() + "]: " + error.getMessage(), error);
@@ -44,9 +38,6 @@ final class SearchRequestParser {
     private static Constraint parseConstraint(SearchConstraint item) {
         if (item == null) {
             throw new IllegalArgumentException("must be a JSON object");
-        }
-        if (item.id() == null || item.id().isBlank()) {
-            throw new IllegalArgumentException("id must be a nonblank string");
         }
         var field = item.field();
         var operator = item.operator();
@@ -78,6 +69,6 @@ final class SearchRequestParser {
                 yield new BooleanValue(value.booleanValue());
             }
         };
-        return new Constraint(item.id(), field, operator, parsedValue);
+        return new Constraint(field, operator, parsedValue);
     }
 }

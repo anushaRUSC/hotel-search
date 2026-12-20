@@ -50,6 +50,33 @@ The second request returns `austin-01`, Pecan Switch House. A successful respons
 
 Field and operator names are case-sensitive. Parking and breakfast indicate availability. The API compares numbers as decimals. A missing constrained attribute cannot satisfy its constraint. A missing unconstrained attribute is returned as `null`, while observed false and zero values are preserved.
 
+## Fault scenario configuration
+
+Milestone 2.1 loads and validates [fault-scenarios.json](src/main/resources/fault-scenarios.json) once at startup and stores the configuration for lookup by scenario ID. Applying failures during search is part of a later milestone. The checked-in scenarios are fixtures for development and testing.
+
+The root object contains a `scenarios` array. Each scenario has a unique, nonblank string `id`, a nonblank string `description`, and an `attempts` object with exactly the keys `"1"` for the initial request and `"2"` for the optional retry. Each attempt holds an array of failure definitions. An empty array represents a healthy attempt. A service can appear at most once per attempt.
+
+| Failure property | Meaning |
+| --- | --- |
+| `service` | One of `INVENTORY`, `PRICING`, `RATINGS`, `AMENITIES`, or `CANCELLATION`. |
+| `hotelScope` | `ALL_HOTELS` covers the entire dependency call. `SELECTED_HOTELS` covers only the listed hotels. |
+| `hotelIds` | Omit for `ALL_HOTELS`. For `SELECTED_HOTELS`, supply a nonempty array of unique, nonblank IDs from `hotels.json`. |
+
+To add a scenario, append an object like this to the `scenarios` array, then rebuild and restart the application.
+
+```json
+{
+  "id": "PRICING_PARTIAL_TEMPORARY",
+  "description": "Pricing recovers for a selected hotel on attempt 2",
+  "attempts": {
+    "1": [{"service": "PRICING", "hotelScope": "SELECTED_HOTELS", "hotelIds": ["boston-01"]}],
+    "2": []
+  }
+}
+```
+
+Startup fails for malformed JSON, duplicate JSON keys, unknown properties, unsupported services or scopes, missing or invalid values, and unknown or duplicate hotel IDs. A property that must be omitted also fails validation if supplied as `null`.
+
 ## Architecture
 
 The five in-process service implementations own access to the checked-in [JSON catalog](src/main/resources/hotels.json). The shared orchestrator uses Inventory to select city candidates and fetches the remaining fields through the Pricing, Ratings, Amenities, and Cancellation interfaces. It joins the projections by hotel ID and filters the assembled results. The request parser validates the public DTOs and converts them to internal search criteria. The response builder maps internal hotels to public results and constructs the search envelope.

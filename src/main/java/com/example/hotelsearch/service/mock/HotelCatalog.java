@@ -34,6 +34,10 @@ final class HotelCatalog {
         }
     }
 
+    boolean containsHotelId(String hotelId) {
+        return entries.containsKey(hotelId);
+    }
+
     List<InventoryHotel> findByCity(String city) {
         return entries.values().stream()
                 .filter(hotel -> hotel.city().equalsIgnoreCase(city))

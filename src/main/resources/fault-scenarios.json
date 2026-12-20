@@ -1,0 +1,55 @@
+{
+  "scenarios": [
+    {
+      "id": "NO_FAILURE",
+      "description": "All dependencies available",
+      "attempts": {
+        "1": [],
+        "2": []
+      }
+    },
+    {
+      "id": "RATINGS_TEMPORARY",
+      "description": "Ratings service recovers on attempt 2",
+      "attempts": {
+        "1": [{"service": "RATINGS", "hotelScope": "ALL_HOTELS"}],
+        "2": []
+      }
+    },
+    {
+      "id": "RATINGS_PERSISTENT",
+      "description": "Ratings service fails on both attempts",
+      "attempts": {
+        "1": [{"service": "RATINGS", "hotelScope": "ALL_HOTELS"}],
+        "2": [{"service": "RATINGS", "hotelScope": "ALL_HOTELS"}]
+      }
+    },
+    {
+      "id": "RATINGS_PARTIAL_TEMPORARY",
+      "description": "Ratings unavailable for selected hotels on attempt 1",
+      "attempts": {
+        "1": [{"service": "RATINGS", "hotelScope": "SELECTED_HOTELS", "hotelIds": ["boston-01", "boston-03"]}],
+        "2": []
+      }
+    },
+    {
+      "id": "RATINGS_PARTIAL_PERSISTENT",
+      "description": "Ratings unavailable for selected hotels on both attempts",
+      "attempts": {
+        "1": [{"service": "RATINGS", "hotelScope": "SELECTED_HOTELS", "hotelIds": ["boston-01", "boston-03"]}],
+        "2": [{"service": "RATINGS", "hotelScope": "SELECTED_HOTELS", "hotelIds": ["boston-01", "boston-03"]}]
+      }
+    },
+    {
+      "id": "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY",
+      "description": "Amenities recovers while ratings remains unavailable",
+      "attempts": {
+        "1": [
+          {"service": "RATINGS", "hotelScope": "ALL_HOTELS"},
+          {"service": "AMENITIES", "hotelScope": "SELECTED_HOTELS", "hotelIds": ["boston-02"]}
+        ],
+        "2": [{"service": "RATINGS", "hotelScope": "ALL_HOTELS"}]
+      }
+    }
+  ]
+}

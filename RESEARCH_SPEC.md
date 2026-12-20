@@ -9,10 +9,10 @@ This independent empirical software engineering study asks whether reporting exp
 | Contract | Information returned when a dependency fails |
 | --- | --- |
 | A | A generic failure indication |
-| B | The failed dependency, the failure reason, and the affected fields |
+| B | The failed dependency, the generic dependency failure reason, and the affected fields |
 | C | Everything in Contract B plus an explicit verification state for each requested constraint |
 
-Contract C will include an ordered `constraintVerification` array with one entry per requested constraint, in request order. Each entry will contain the complete constraint definition (`field`, `operator`, and `value`) and its `state`. The planned verification states are `SATISFIED` when available evidence confirms a constraint, `VIOLATED` when available evidence contradicts it, and `UNVERIFIED` when available evidence cannot establish either outcome. The comparison will use the same dataset, search orchestration, and failure conditions for all three contracts. The API response layer will vary the information communicated to the agent. Details such as the experimental response schemas and fault scenarios belong to later milestones.
+Contract C will add a `constraintVerification` array with one entry per requested constraint, in request order. Each entry will contain the complete constraint definition (`field`, `operator`, and `value`) and its `state`. See [Experimental fairness and isolation](#experimental-fairness-and-isolation) for the controls shared by all three contracts.
 
 ## Architecture
 
@@ -43,3 +43,51 @@ Field and operator names are case-sensitive. Numeric comparisons use decimal val
 Successful searches return HTTP 200 with `status: "SUCCESS"`, a `hotels` array sorted by hotel ID, and an empty `warnings` array. Searches with zero matches return the same envelope with an empty `hotels` array. Boolean false and numeric zero are observed values. A missing attribute from an otherwise successful lookup excludes the hotel only when that attribute is required by a constraint. A missing, unconstrained attribute on a returned hotel is represented explicitly as JSON `null`. The [OpenAPI specification](docs/openapi.yaml) defines the public contract.
 
 Milestone 1 covers dependency success, request validation, and ordinary search results. Later work covers fault injection, partial failures, the experimental response contracts, verification metadata, LLM integration, and evaluation. Databases, authentication, bookings, payments, a frontend, and cloud deployment are outside this milestone.
+
+## Milestone 2 and later implementation requirements
+
+Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Applying configured failures during searches and comparing experimental contracts are later milestones. The Milestone 1 section documents the currently implemented search API.
+
+### Failure simulation
+
+- Store predefined scenarios in a version-controlled `fault-scenarios.json` file. Load and validate the file at application startup and fail startup on invalid or ambiguous configurations. Require a nonblank, unique ID for each scenario. Validate service names against the service table above, failure scopes, affected hotel IDs against the catalog, and attempt numbers against the two-attempt protocol below. Allow at most one failure definition for each service per attempt. The checked-in scenarios are development and test fixtures. See the [README configuration guide](README.md#fault-scenario-configuration) for the schema.
+- Support complete failures of a dependency call, partial failures for a nonempty set of specified hotel IDs, and simultaneous failures of multiple dependencies. A complete failure applies to the entire call. A partial failure applies to the configured hotels covered by the call, with the other hotels processed normally.
+- Use the same generic dependency failure type for timeouts, connection failures, and service unavailability. Model failures as logical service outcomes with no artificial network delays.
+
+### Ground-truth isolation
+
+- Treat `hotels.json` and its in-memory catalog as immutable ground truth. Simulate failures in downstream service outcomes. Each service exposes only the attributes it owns and evaluates the applicable failure before retrieving the affected attributes from the catalog.
+- The Search Orchestrator obtains all hotel data through downstream service interfaces. Within the search backend, complete records are confined to the simulated service implementations and their catalog.
+- Represent unavailable attributes as `null`. Preserve observed `false` and `0` values as valid evidence.
+
+### Bounded agent recovery
+
+- Each experimental run allows at most two search API invocations. Attempt `1` is the initial request. Attempt `2` is an optional retry with the original search request and constraints in the same order.
+- The experiment runner selects the scenario and assigns the attempt number. It sends `X-Failure-Scenario-Id` and `X-Search-Attempt` as internal headers. The backend evaluates each request independently of any previous request. It makes no automatic retries of failed downstream calls.
+- Requests with neither simulation header follow normal search behavior. If either header is present, reject the request unless both headers are supplied with a configured scenario ID and an attempt of `1` or `2`.
+
+### Search orchestration and partial failures
+
+- Use one Search Orchestrator for Contracts A, B, and C. Aggregate successful downstream projections with structured dependency failure information that identifies the failed service and affected scope and fields. Preserve stable hotel ordering by hotel ID across responses.
+- For a search affected by a downstream failure, evaluate each requested constraint against the available evidence for each candidate. Use `SATISFIED` when the evidence confirms the constraint, `VIOLATED` when it contradicts the constraint, and `UNVERIFIED` when the evidence cannot establish either outcome. Exclude a candidate with any known violation. Retain candidates with unverified constraints when they have no known violation. Searches without downstream failures follow Milestone 1 filtering rules.
+- Report `PARTIAL_SUCCESS` whenever a dependency call actually fails, even if the resulting hotel list is empty. Report `SUCCESS` for searches that complete without dependency failures, including searches with no matching hotels.
+
+### Experimental fairness and isolation
+
+- Use identical catalog data, search requests, failure configurations, observed attributes, and candidate-filtering logic for Contracts A, B, and C. Apply the selected contract only in the response layer, after fault simulation and search orchestration. Contract C adds only the explicit verification metadata to Contract B.
+- Keep scenario IDs, failure schedules, future recovery conditions, and expected experimental outcomes outside the information available to the LLM. Keep ground-truth evaluation separate from the search API.
+- For each paired recoverable and persistent scenario, use identical initial failure conditions. On the optional retry, the paired fault clears in the recoverable scenario and persists in the persistent scenario. The same scenario, service, requested hotel IDs, and attempt number must produce the same failure outcome across repeated calls.
+
+### Milestone 2 and later verification
+
+Add automated tests as the applicable functionality is implemented. Cover all of the following.
+
+- No-failure regression behavior, including successful searches with no matches.
+- Complete and partial dependency failures, including simultaneous failures of multiple dependencies and `PARTIAL_SUCCESS` when filtering leaves no hotels.
+- Paired recoverable and persistent failure scenarios and deterministic outcomes across repeated requests.
+- Preservation of `null`, `false`, and `0`, including isolation of immutable ground-truth data during simulated failures.
+- Retention of candidates with unverified constraints and exclusion of candidates with known violations.
+- Startup rejection of invalid or ambiguous failure configurations and request rejection of invalid simulation headers.
+- Identical underlying search behavior across experimental contracts once those contracts are implemented.
+
+Run all applicable tests with Java 25 and Maven using `mvn clean verify`. Report unit and HTTP integration test results and any verification steps blocked by the environment.

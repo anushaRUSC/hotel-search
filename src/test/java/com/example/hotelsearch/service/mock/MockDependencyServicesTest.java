@@ -5,8 +5,10 @@ import com.example.hotelsearch.fault.ExperimentContext;
 import com.example.hotelsearch.fault.FaultInjector;
 import com.example.hotelsearch.fault.FaultScenarioRepository;
 import com.example.hotelsearch.service.AmenitiesService.Amenities;
+import com.example.hotelsearch.service.CancellationService;
 import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.DependencyStatus;
+import com.example.hotelsearch.service.PricingService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -49,9 +51,9 @@ class MockDependencyServicesTest {
 
     @BeforeAll
     static void loadFixtures() throws IOException {
-        var mapper = new ObjectMapper();
+        ObjectMapper mapper = new ObjectMapper();
         original = new HotelCatalog(mapper);
-        var configuration = Map.of("scenarios", List.of(
+        Map<String, List<Map<String, Object>>> configuration = Map.of("scenarios", List.of(
                 scenario("NO_FAILURE", List.of()),
                 scenario("COMPLETE", failures("ALL_HOTELS", List.of())),
                 scenario("PARTIAL", failures("SELECTED_HOTELS", List.of("boston-01", "boston-03"))),
@@ -67,13 +69,13 @@ class MockDependencyServicesTest {
     @MethodSource("calls")
     void evaluatesOnceAndReadsOnlyUnaffectedHotels(DependencyService service, String scenarioId, String city,
                                                     DependencyStatus status, Set<String> affected) {
-        var catalog = spy(original);
-        var injector = spy(new FaultInjector(scenarios));
-        var context = new ExperimentContext(scenarioId, 1);
-        var requested = city.equals("Boston") ? BOSTON_IDS : List.<String>of();
-        var unaffected = requested.stream().filter(id -> !affected.contains(id)).toList();
+        HotelCatalog catalog = spy(original);
+        FaultInjector injector = spy(new FaultInjector(scenarios));
+        ExperimentContext context = new ExperimentContext(scenarioId, 1);
+        List<String> requested = city.equals("Boston") ? BOSTON_IDS : List.of();
+        List<String> unaffected = requested.stream().filter(id -> !affected.contains(id)).toList();
 
-        var result = call(service, catalog, injector, city, requested, context);
+        DependencyResult<?> result = call(service, catalog, injector, city, requested, context);
 
         assertEquals(service, result.service());
         assertEquals(status, result.status());
@@ -90,27 +92,28 @@ class MockDependencyServicesTest {
 
     @Test
     void preservesZeroAndFalseWhileKeepingNaturalAbsenceSeparateFromFaults() throws IOException {
-        var mapper = mock(ObjectMapper.class);
+        ObjectMapper mapper = mock(ObjectMapper.class);
         when(mapper.readValue(any(InputStream.class), eq(HotelCatalog.Entry[].class))).thenReturn(new HotelCatalog.Entry[]{
                 new HotelCatalog.Entry("boston-01", "Zero and False", "Boston", BigDecimal.ZERO, null,
                         new Amenities(false, null, false), false),
                 new HotelCatalog.Entry("boston-02", "Missing", "Boston", null, null, null, null)
         });
-        var catalog = new HotelCatalog(mapper);
-        var injector = new FaultInjector(scenarios);
-        var ids = List.of("boston-01", "boston-02");
-        var pricing = SERVICES.pricingService(catalog, injector);
-        var cancellation = SERVICES.cancellationService(catalog, injector);
-        var healthyPrice = pricing.findNightlyPrices(ids, ExperimentContext.NO_FAILURE);
+        HotelCatalog catalog = new HotelCatalog(mapper);
+        FaultInjector injector = new FaultInjector(scenarios);
+        List<String> ids = List.of("boston-01", "boston-02");
+        PricingService pricing = SERVICES.pricingService(catalog, injector);
+        CancellationService cancellation = SERVICES.cancellationService(catalog, injector);
+        DependencyResult<BigDecimal> healthyPrice = pricing.findNightlyPrices(ids, ExperimentContext.NO_FAILURE);
         assertEquals(new DependencyResult<>(DependencyService.PRICING, Map.of("boston-01", BigDecimal.ZERO), Set.of()), healthyPrice);
-        var naturallyMissing = pricing.findNightlyPrices(List.of("boston-02"), ExperimentContext.NO_FAILURE);
+        DependencyResult<BigDecimal> naturallyMissing = pricing.findNightlyPrices(List.of("boston-02"),
+                ExperimentContext.NO_FAILURE);
         assertEquals(new DependencyResult<>(DependencyService.PRICING, Map.of(), Set.of()), naturallyMissing);
         assertEquals(SUCCESS, naturallyMissing.status());
         assertEquals(Map.of("boston-01", false), cancellation.findFreeCancellation(ids, ExperimentContext.NO_FAILURE).availableData());
         assertEquals(Map.of("boston-01", new Amenities(false, null, false)),
                 SERVICES.amenitiesService(catalog, injector).findAmenities(ids, ExperimentContext.NO_FAILURE).availableData());
 
-        var failed = pricing.findNightlyPrices(ids, new ExperimentContext("PARTIAL", 1));
+        DependencyResult<BigDecimal> failed = pricing.findNightlyPrices(ids, new ExperimentContext("PARTIAL", 1));
         assertEquals(FAILURE, failed.status());
         assertEquals(Map.of(), failed.availableData());
         assertEquals(Set.of("boston-01"), failed.unavailableHotelIds());

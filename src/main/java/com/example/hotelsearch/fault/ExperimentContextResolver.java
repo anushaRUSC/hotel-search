@@ -23,7 +23,7 @@ public final class ExperimentContextResolver {
             case "2" -> 2;
             default -> throw new IllegalArgumentException("experiment attempt must be 1 or 2");
         };
-        var context = new ExperimentContext(scenarioId, attemptNumber);
+        ExperimentContext context = new ExperimentContext(scenarioId, attemptNumber);
         scenarios.requireById(context.scenarioId());
         return context;
     }

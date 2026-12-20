@@ -3,6 +3,7 @@ package com.example.hotelsearch.fault;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Component
@@ -23,14 +24,14 @@ public final class FaultInjector {
             }
         }
 
-        var scenario = scenarios.requireById(context.scenarioId());
-        var failures = scenario.attempts().get(Integer.toString(context.attempt()));
-        for (var failure : failures) {
+        FaultScenario scenario = scenarios.requireById(context.scenarioId());
+        List<FailureDefinition> failures = scenario.attempts().get(Integer.toString(context.attempt()));
+        for (FailureDefinition failure : failures) {
             if (failure.service() == service) {
                 return switch (failure.hotelScope()) {
                     case ALL_HOTELS -> new FaultDecision(hotelIds);
                     case SELECTED_HOTELS -> {
-                        var affected = new HashSet<>(hotelIds);
+                        Set<String> affected = new HashSet<>(hotelIds);
                         affected.retainAll(failure.hotelIds());
                         yield new FaultDecision(affected);
                     }

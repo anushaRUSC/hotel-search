@@ -1,7 +1,9 @@
 package com.example.hotelsearch.search;
 
 import com.example.hotelsearch.fault.ExperimentContext;
+import com.example.hotelsearch.search.SearchOrchestrator.AttributeOutcomes;
 import com.example.hotelsearch.search.SearchOrchestrator.DependencyOutcomes;
+import com.example.hotelsearch.service.DependencyResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,7 +12,9 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static com.example.hotelsearch.service.DependencyStatus.FAILURE;
@@ -27,10 +31,10 @@ class DependencyExecutionIntegrationTest {
 
     @Test
     void completeRatingsFailureRecoversAndRemainsIndependentOfAttemptOrder() {
-        var healthy = orchestrator.executeDependencies("Boston", ExperimentContext.NO_FAILURE);
-        var secondBeforeFirst = execute("RATINGS_TEMPORARY", 2);
-        var first = execute("RATINGS_TEMPORARY", 1);
-        var ratingFailure = first.attributes().orElseThrow().ratings();
+        DependencyOutcomes healthy = orchestrator.executeDependencies("Boston", ExperimentContext.NO_FAILURE);
+        DependencyOutcomes secondBeforeFirst = execute("RATINGS_TEMPORARY", 2);
+        DependencyOutcomes first = execute("RATINGS_TEMPORARY", 1);
+        DependencyResult<BigDecimal> ratingFailure = first.attributes().orElseThrow().ratings();
         assertTrue(first.hasFailures());
         assertEquals(FAILURE, ratingFailure.status());
         assertEquals(Map.of(), ratingFailure.availableData());
@@ -44,15 +48,16 @@ class DependencyExecutionIntegrationTest {
 
     @Test
     void completeAndPartialPersistentFailuresRepeatWithoutSuppressingUnrelatedData() {
-        var healthy = orchestrator.executeDependencies("Boston", ExperimentContext.NO_FAILURE).attributes().orElseThrow();
-        var first = execute("RATINGS_PERSISTENT", 1).attributes().orElseThrow();
+        AttributeOutcomes healthy = orchestrator.executeDependencies("Boston", ExperimentContext.NO_FAILURE)
+                .attributes().orElseThrow();
+        AttributeOutcomes first = execute("RATINGS_PERSISTENT", 1).attributes().orElseThrow();
         assertEquals(FAILURE, first.ratings().status());
         assertEquals(first, execute("RATINGS_PERSISTENT", 2).attributes().orElseThrow());
         assertEquals(healthy.pricing(), first.pricing());
         assertEquals(healthy.amenities(), first.amenities());
         assertEquals(healthy.cancellation(), first.cancellation());
 
-        var selected = execute("RATINGS_PARTIAL_PERSISTENT", 1).attributes().orElseThrow().ratings();
+        DependencyResult<BigDecimal> selected = execute("RATINGS_PARTIAL_PERSISTENT", 1).attributes().orElseThrow().ratings();
         assertEquals(PARTIAL_FAILURE, selected.status());
         assertEquals(Set.of("boston-01", "boston-03"), selected.unavailableHotelIds());
         assertEquals(selected, execute("RATINGS_PARTIAL_PERSISTENT", 2).attributes().orElseThrow().ratings());
@@ -60,7 +65,7 @@ class DependencyExecutionIntegrationTest {
 
     @Test
     void partialTemporaryFailureReturnsOnlyObservedRatingsUntilRetry() {
-        var first = execute("RATINGS_PARTIAL_TEMPORARY", 1).attributes().orElseThrow().ratings();
+        DependencyResult<BigDecimal> first = execute("RATINGS_PARTIAL_TEMPORARY", 1).attributes().orElseThrow().ratings();
         assertEquals(PARTIAL_FAILURE, first.status());
         assertEquals(Set.of("boston-01", "boston-03"), first.unavailableHotelIds());
         assertEquals(8, first.availableData().size());
@@ -68,7 +73,7 @@ class DependencyExecutionIntegrationTest {
         assertFalse(first.availableData().containsKey("boston-01"));
         assertFalse(first.availableData().containsKey("boston-03"));
 
-        var second = execute("RATINGS_PARTIAL_TEMPORARY", 2).attributes().orElseThrow().ratings();
+        DependencyResult<BigDecimal> second = execute("RATINGS_PARTIAL_TEMPORARY", 2).attributes().orElseThrow().ratings();
         assertEquals(SUCCESS, second.status());
         assertEquals(10, second.availableData().size());
         assertEquals(new BigDecimal("4.1"), second.availableData().get("boston-01"));
@@ -77,9 +82,10 @@ class DependencyExecutionIntegrationTest {
 
     @Test
     void multipleServicesFailIndependentlyAndOnlyAmenitiesRecovers() {
-        var healthy = orchestrator.executeDependencies("Boston", ExperimentContext.NO_FAILURE).attributes().orElseThrow();
-        var first = execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1).attributes().orElseThrow();
-        var second = execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 2).attributes().orElseThrow();
+        AttributeOutcomes healthy = orchestrator.executeDependencies("Boston", ExperimentContext.NO_FAILURE)
+                .attributes().orElseThrow();
+        AttributeOutcomes first = execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1).attributes().orElseThrow();
+        AttributeOutcomes second = execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 2).attributes().orElseThrow();
         assertEquals(FAILURE, first.ratings().status());
         assertEquals(first.ratings(), second.ratings());
         assertEquals(PARTIAL_FAILURE, first.amenities().status());
@@ -92,15 +98,15 @@ class DependencyExecutionIntegrationTest {
 
     @Test
     void concurrentScenarioAttemptsProduceTheSameResultsAsIsolatedCalls() throws Exception {
-        var recovered = execute("RATINGS_TEMPORARY", 2);
-        var failed = execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1);
-        var start = new CyclicBarrier(2);
-        try (var executor = Executors.newFixedThreadPool(2)) {
-            var first = executor.submit(() -> {
+        DependencyOutcomes recovered = execute("RATINGS_TEMPORARY", 2);
+        DependencyOutcomes failed = execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1);
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<DependencyOutcomes> first = executor.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
                 return execute("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1);
             });
-            var second = executor.submit(() -> {
+            Future<DependencyOutcomes> second = executor.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
                 return execute("RATINGS_TEMPORARY", 2);
             });

@@ -68,8 +68,8 @@ class MockServices {
     private static <T> DependencyResult<T> execute(HotelCatalog catalog, FaultInjector injector, ExperimentContext context,
                                                    DependencyService service, List<String> hotelIds,
                                                    Function<HotelCatalog.Entry, T> projection) {
-        var affected = injector.evaluate(context, service, Set.copyOf(hotelIds)).affectedHotelIds();
-        var unaffected = hotelIds.stream().filter(id -> !affected.contains(id)).toList();
+        Set<String> affected = injector.evaluate(context, service, Set.copyOf(hotelIds)).affectedHotelIds();
+        List<String> unaffected = hotelIds.stream().filter(id -> !affected.contains(id)).toList();
         Map<String, T> available = unaffected.isEmpty() ? Map.of() : catalog.project(unaffected, projection);
         return new DependencyResult<>(service, available, affected);
     }

@@ -12,8 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.util.Map;
@@ -49,7 +51,7 @@ class HotelSearchMissingAttributesHttpTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void includesNullValuesAlongsideObservedFalseAndZero(boolean degraded) throws Exception {
-        var request = post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content("""
+        MockHttpServletRequestBuilder request = post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content("""
                 {"city":"Austin","constraints":[
                   {"field":"nightlyPrice","operator":"EQ","value":0},
                   {"field":"parking","operator":"EQ","value":false}
@@ -58,7 +60,7 @@ class HotelSearchMissingAttributesHttpTest {
         if (degraded) {
             request.header("X-Experiment-Scenario", "RATINGS_TEMPORARY").header("X-Experiment-Attempt", "1");
         }
-        var response = mvc.perform(request).andReturn().getResponse();
+        MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
         assertEquals(200, response.getStatus());
         String status = degraded ? "PARTIAL_SUCCESS" : "SUCCESS";
         String warnings = degraded ? """

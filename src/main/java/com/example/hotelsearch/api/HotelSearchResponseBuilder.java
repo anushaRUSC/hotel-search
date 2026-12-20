@@ -12,13 +12,13 @@ final class HotelSearchResponseBuilder {
     }
 
     static HotelSearchResponse build(SearchExecutionResult execution) {
-        var status = statusFor(execution);
-        var results = execution.candidates().stream()
+        SearchStatus status = statusFor(execution);
+        List<HotelResult> results = execution.candidates().stream()
                 .map(hotel -> new HotelResult(hotel.id(), hotel.name(), hotel.city(), hotel.nightlyPrice(),
                         hotel.guestRating(), hotel.freeWifi(), hotel.parking(), hotel.breakfast(),
                         hotel.freeCancellation()))
                 .toList();
-        var warnings = status == SearchStatus.SUCCESS ? List.<SearchWarning>of() : DEPENDENCY_WARNINGS;
+        List<SearchWarning> warnings = status == SearchStatus.SUCCESS ? List.of() : DEPENDENCY_WARNINGS;
         return new HotelSearchResponse(status, results, warnings);
     }
 

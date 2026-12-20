@@ -9,6 +9,7 @@
 ## Implementation
 
 - Target Java 25. Use Spring Boot and Maven for the application, Jackson for JSON, and JUnit 5 for tests. Keep dependencies limited to those needed for the approved milestone.
+- Use explicit Java types in production code and tests, including local variables, loop variables, try-with-resources declarations, and record patterns. Do not use `var`.
 - Keep candidate selection, dependency calls, aggregation, and filtering in one shared orchestrator. Keep HTTP validation and response construction in the API package.
 - Access inventory, prices, ratings, amenities, and cancellation data through their service interfaces. Restrict complete JSON records to the simulated service implementations and their catalog.
 - Use stable hotel IDs and result ordering. Keep the checked-in catalog synthetic and deterministic. Use fictitious hotel identities and avoid proprietary datasets and code.

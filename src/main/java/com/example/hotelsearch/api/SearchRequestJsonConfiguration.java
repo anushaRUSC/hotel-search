@@ -1,6 +1,7 @@
 package com.example.hotelsearch.api;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.type.LogicalType;
@@ -16,9 +17,9 @@ import java.util.List;
 class SearchRequestJsonConfiguration implements WebMvcConfigurer {
     @Override
     public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-        for (var converter : converters) {
+        for (HttpMessageConverter<?> converter : converters) {
             if (converter instanceof MappingJackson2HttpMessageConverter jackson) {
-                var requestMapper = jackson.getObjectMapper().copy()
+                ObjectMapper requestMapper = jackson.getObjectMapper().copy()
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                         .enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS);
                 requestMapper.coercionConfigFor(LogicalType.Textual)

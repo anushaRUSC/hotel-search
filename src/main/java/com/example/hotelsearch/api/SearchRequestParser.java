@@ -6,9 +6,11 @@ import com.example.hotelsearch.model.Constraint.BooleanValue;
 import com.example.hotelsearch.model.Constraint.NumericValue;
 import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.SearchCriteria;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.List;
 
 final class SearchRequestParser {
     private SearchRequestParser() {
@@ -23,8 +25,8 @@ final class SearchRequestParser {
             throw new IllegalArgumentException("constraints must be an array");
         }
 
-        var constraints = new ArrayList<Constraint>();
-        for (var item : request.constraints()) {
+        List<Constraint> constraints = new ArrayList<>();
+        for (SearchConstraint item : request.constraints()) {
             try {
                 constraints.add(parseConstraint(item));
             } catch (IllegalArgumentException error) {
@@ -39,12 +41,12 @@ final class SearchRequestParser {
         if (item == null) {
             throw new IllegalArgumentException("must be a JSON object");
         }
-        var field = item.field();
-        var operator = item.operator();
+        ConstraintField field = item.field();
+        ComparisonOperator operator = item.operator();
         if (field == null || operator == null) {
             throw new IllegalArgumentException("field and operator are required");
         }
-        var value = item.value();
+        JsonNode value = item.value();
         if (value == null || value.isNull()) {
             throw new IllegalArgumentException("value is required");
         }

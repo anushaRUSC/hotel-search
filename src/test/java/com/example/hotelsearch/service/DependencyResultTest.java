@@ -26,9 +26,9 @@ class DependencyResultTest {
 
     @Test
     void resultOwnsImmutableCopiesAndRetainsFalseAndZero() {
-        var available = new HashMap<>(Map.of("a", false));
-        var unavailable = new HashSet<>(Set.of("b"));
-        var result = new DependencyResult<>(DependencyService.CANCELLATION, available, unavailable);
+        Map<String, Boolean> available = new HashMap<>(Map.of("a", false));
+        Set<String> unavailable = new HashSet<>(Set.of("b"));
+        DependencyResult<Boolean> result = new DependencyResult<>(DependencyService.CANCELLATION, available, unavailable);
         available.clear();
         unavailable.clear();
         assertEquals(Map.of("a", false), result.availableData());
@@ -43,7 +43,7 @@ class DependencyResultTest {
     void rejectsOverlappingIdsAndNullPlaceholders() {
         assertThrows(IllegalArgumentException.class, () -> new DependencyResult<>(DependencyService.RATINGS,
                 Map.of("a", BigDecimal.ONE), Set.of("a")));
-        var placeholders = new HashMap<String, BigDecimal>();
+        Map<String, BigDecimal> placeholders = new HashMap<>();
         placeholders.put("b", null);
         assertThrows(NullPointerException.class, () -> new DependencyResult<>(DependencyService.RATINGS, placeholders, Set.of()));
     }

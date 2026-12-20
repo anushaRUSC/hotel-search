@@ -10,7 +10,7 @@ public record FaultScenario(String id, String description, Map<String, List<Fail
     public FaultScenario {
         if (attempts != null) {
             // Keep null entries until validation can report their attempt and list position.
-            var copy = new LinkedHashMap<String, List<FailureDefinition>>();
+            Map<String, List<FailureDefinition>> copy = new LinkedHashMap<>();
             attempts.forEach((attempt, failures) -> copy.put(attempt,
                     failures == null ? null : Collections.unmodifiableList(new ArrayList<>(failures))));
             attempts = Collections.unmodifiableMap(copy);

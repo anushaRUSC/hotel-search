@@ -5,6 +5,7 @@ import com.example.hotelsearch.model.Constraint;
 import com.example.hotelsearch.model.Constraint.BooleanValue;
 import com.example.hotelsearch.model.Constraint.NumericValue;
 import com.example.hotelsearch.model.ConstraintField;
+import com.example.hotelsearch.model.SearchCriteria;
 import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.DecimalNode;
 import org.junit.jupiter.api.Test;
@@ -17,15 +18,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SearchRequestParserTest {
     @Test
     void preservesConstraintOrderAndConvertsValues() {
-        var value = new BigDecimal("111.99999999999999999999");
-        var upperPrice = new SearchConstraint(ConstraintField.NIGHTLY_PRICE,
+        BigDecimal value = new BigDecimal("111.99999999999999999999");
+        SearchConstraint upperPrice = new SearchConstraint(ConstraintField.NIGHTLY_PRICE,
                 ComparisonOperator.LT, DecimalNode.valueOf(value));
-        var parking = new SearchConstraint(ConstraintField.PARKING,
+        SearchConstraint parking = new SearchConstraint(ConstraintField.PARKING,
                 ComparisonOperator.EQ, BooleanNode.FALSE);
-        var lowerPrice = new SearchConstraint(ConstraintField.NIGHTLY_PRICE,
+        SearchConstraint lowerPrice = new SearchConstraint(ConstraintField.NIGHTLY_PRICE,
                 ComparisonOperator.GTE, DecimalNode.valueOf(BigDecimal.ZERO));
 
-        var criteria = SearchRequestParser.parse(new HotelSearchRequest(" Austin ", List.of(upperPrice, parking, lowerPrice)));
+        SearchCriteria criteria = SearchRequestParser.parse(
+                new HotelSearchRequest(" Austin ", List.of(upperPrice, parking, lowerPrice)));
 
         assertEquals("Austin", criteria.city());
         assertEquals(List.of(

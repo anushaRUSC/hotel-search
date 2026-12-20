@@ -5,6 +5,7 @@ import com.example.hotelsearch.service.InventoryService.InventoryHotel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,14 +20,14 @@ final class HotelCatalog {
     private final Map<String, List<String>> hotelIdsByCity;
 
     HotelCatalog(ObjectMapper mapper) throws IOException {
-        try (var input = HotelCatalog.class.getResourceAsStream("/hotels.json")) {
+        try (InputStream input = HotelCatalog.class.getResourceAsStream("/hotels.json")) {
             if (input == null) {
                 throw new IOException("Missing catalog resource: hotels.json");
             }
-            var hotels = mapper.readValue(input, Entry[].class);
-            var byId = new HashMap<String, Entry>();
-            var byCity = new TreeMap<String, List<String>>(String.CASE_INSENSITIVE_ORDER);
-            for (var hotel : hotels) {
+            Entry[] hotels = mapper.readValue(input, Entry[].class);
+            Map<String, Entry> byId = new HashMap<>();
+            Map<String, List<String>> byCity = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for (Entry hotel : hotels) {
                 if (hotel.id() == null || hotel.id().isBlank() || hotel.name() == null || hotel.name().isBlank()
                         || hotel.city() == null || hotel.city().isBlank()) {
                     throw new IllegalArgumentException("Catalog hotels require an ID, name, and city");
@@ -52,11 +53,11 @@ final class HotelCatalog {
 
     // Each projection omits absent values while retaining observed false and zero values.
     <T> Map<String, T> project(List<String> hotelIds, Function<Entry, T> field) {
-        var results = new HashMap<String, T>();
+        Map<String, T> results = new HashMap<>();
         for (String id : hotelIds) {
-            var hotel = entries.get(id);
+            Entry hotel = entries.get(id);
             if (hotel != null) {
-                var value = field.apply(hotel);
+                T value = field.apply(hotel);
                 if (value != null) {
                     results.put(id, value);
                 }

@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,7 +45,7 @@ class DegradedHotelSearchHttpTest {
 
     @Test
     void completeTemporaryFailureReturnsOnlyPublicFieldsAndRecoversOnAttemptTwo() throws Exception {
-        var first = search(BOSTON_01, "RATINGS_TEMPORARY", "1");
+        JsonNode first = search(BOSTON_01, "RATINGS_TEMPORARY", "1");
         assertEquals(mapper.readTree("""
                 {"status":"PARTIAL_SUCCESS","hotels":[
                   {"id":"boston-01","name":"Lantern Quay Inn","city":"Boston","nightlyPrice":119,
@@ -52,7 +53,7 @@ class DegradedHotelSearchHttpTest {
                 ],"warnings":%s}
                 """.formatted(GENERIC_WARNINGS)), first);
 
-        var second = search(BOSTON_01, "RATINGS_TEMPORARY", "2");
+        JsonNode second = search(BOSTON_01, "RATINGS_TEMPORARY", "2");
         assertEquals(search(BOSTON_01, null, null), second);
         assertEquals("SUCCESS", second.get("status").asText());
         assertEquals(new BigDecimal("4.1"), second.get("hotels").get(0).get("guestRating").decimalValue());
@@ -61,8 +62,8 @@ class DegradedHotelSearchHttpTest {
 
     @Test
     void completePersistentFailureReturnsTheSameDegradedResponseOnBothAttempts() throws Exception {
-        var second = search(BOSTON_01, "RATINGS_PERSISTENT", "2");
-        var first = search(BOSTON_01, "RATINGS_PERSISTENT", "1");
+        JsonNode second = search(BOSTON_01, "RATINGS_PERSISTENT", "2");
+        JsonNode first = search(BOSTON_01, "RATINGS_PERSISTENT", "1");
         assertDegraded(first);
         assertEquals(first, second);
         assertEquals(List.of("boston-01"), first.get("hotels").findValuesAsText("id"));
@@ -71,14 +72,14 @@ class DegradedHotelSearchHttpTest {
 
     @Test
     void selectedHotelFailureKeepsEligibleCandidatesAndExcludesKnownViolations() throws Exception {
-        var response = search("""
+        JsonNode response = search("""
                 {"city":"Boston","constraints":[
                   {"field":"guestRating","operator":"GTE","value":4},
                   {"field":"nightlyPrice","operator":"LT","value":200}
                 ]}
                 """, "RATINGS_PARTIAL_TEMPORARY", "1");
         assertDegraded(response);
-        var hotels = response.get("hotels");
+        JsonNode hotels = response.get("hotels");
         assertEquals(List.of("boston-01", "boston-02", "boston-03", "boston-04", "boston-07", "boston-08", "boston-10"),
                 hotels.findValuesAsText("id"));
         assertTrue(hotels.get(0).get("guestRating").isNull());
@@ -91,12 +92,12 @@ class DegradedHotelSearchHttpTest {
         String criteria = """
                 {"city":"Boston","constraints":[{"field":"nightlyPrice","operator":"EQ","value":142.5}]}
                 """;
-        var first = search(criteria, "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", "1");
-        var second = search(criteria, "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", "2");
+        JsonNode first = search(criteria, "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", "1");
+        JsonNode second = search(criteria, "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", "2");
         assertDegraded(first);
         assertDegraded(second);
-        var firstHotels = first.get("hotels");
-        var secondHotels = second.get("hotels");
+        JsonNode firstHotels = first.get("hotels");
+        JsonNode secondHotels = second.get("hotels");
         assertEquals(List.of("boston-02"), firstHotels.findValuesAsText("id"));
         assertEquals(List.of("boston-02"), secondHotels.findValuesAsText("id"));
         assertTrue(firstHotels.get(0).get("guestRating").isNull());
@@ -110,8 +111,8 @@ class DegradedHotelSearchHttpTest {
         String criteria = """
                 {"city":"Boston","constraints":[{"field":"nightlyPrice","operator":"EQ","value":89}]}
                 """;
-        var healthy = search(criteria, null, null);
-        var affected = search(criteria, "RATINGS_PARTIAL_TEMPORARY", "1");
+        JsonNode healthy = search(criteria, null, null);
+        JsonNode affected = search(criteria, "RATINGS_PARTIAL_TEMPORARY", "1");
         assertDegraded(affected);
         assertEquals(List.of("boston-07"), affected.get("hotels").findValuesAsText("id"));
         assertEquals(healthy.get("hotels"), affected.get("hotels"));
@@ -146,10 +147,10 @@ class DegradedHotelSearchHttpTest {
     @ParameterizedTest
     @MethodSource("invalidHeaders")
     void rejectsInvalidExperimentParametersWithGenericProblemDetails(String scenario, String attempt) throws Exception {
-        var response = request(BOSTON_01, scenario, attempt);
+        MockHttpServletResponse response = request(BOSTON_01, scenario, attempt);
         assertEquals(400, response.getStatus());
         assertTrue(response.getContentType().startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE));
-        var problem = mapper.readTree(response.getContentAsString());
+        JsonNode problem = mapper.readTree(response.getContentAsString());
         assertEquals(400, problem.get("status").asInt());
         assertEquals("Supply both experiment headers with a configured scenario ID and an attempt of 1 or 2",
                 problem.get("detail").asText());
@@ -177,13 +178,13 @@ class DegradedHotelSearchHttpTest {
     }
 
     private JsonNode search(String criteria, String scenario, String attempt) throws Exception {
-        var response = request(criteria, scenario, attempt);
+        MockHttpServletResponse response = request(criteria, scenario, attempt);
         assertEquals(200, response.getStatus());
         return mapper.readTree(response.getContentAsString());
     }
 
     private MockHttpServletResponse request(String criteria, String scenario, String attempt) throws Exception {
-        var request = post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content(criteria);
+        MockHttpServletRequestBuilder request = post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content(criteria);
         if (scenario != null) {
             request.header(SCENARIO_HEADER, scenario);
         }

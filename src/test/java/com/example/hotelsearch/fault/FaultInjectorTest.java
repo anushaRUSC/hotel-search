@@ -14,7 +14,9 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static com.example.hotelsearch.fault.DependencyService.AMENITIES;
@@ -35,7 +37,7 @@ class FaultInjectorTest {
 
     @Test
     void healthyControlAffectsNoServiceOnEitherAttempt() {
-        for (var service : DependencyService.values()) {
+        for (DependencyService service : DependencyService.values()) {
             assertEquals(Set.of(), evaluate("NO_FAILURE", 1, service, HOTELS));
             assertEquals(Set.of(), evaluate("NO_FAILURE", 2, service, HOTELS));
         }
@@ -57,7 +59,7 @@ class FaultInjectorTest {
 
     @Test
     void selectedFailureUsesExactHotelIds() {
-        var requested = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Set<String> requested = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         requested.add("BOSTON-01");
         assertEquals(Set.of(), evaluate(SELECTED_TEMPORARY, 1, RATINGS, requested));
     }
@@ -70,9 +72,9 @@ class FaultInjectorTest {
 
     @Test
     void temporaryFailuresRecoverOnSecondAttemptRegardlessOfEvaluationOrder() {
-        var secondBeforeFirst = evaluate(TEMPORARY, 2, RATINGS, HOTELS);
-        var first = evaluate(TEMPORARY, 1, RATINGS, HOTELS);
-        var second = evaluate(TEMPORARY, 2, RATINGS, HOTELS);
+        Set<String> secondBeforeFirst = evaluate(TEMPORARY, 2, RATINGS, HOTELS);
+        Set<String> first = evaluate(TEMPORARY, 1, RATINGS, HOTELS);
+        Set<String> second = evaluate(TEMPORARY, 2, RATINGS, HOTELS);
         assertEquals(HOTELS, first);
         assertEquals(Set.of(), second);
         assertEquals(second, secondBeforeFirst);
@@ -100,14 +102,15 @@ class FaultInjectorTest {
 
     @Test
     void leavesConfigurationAndCallerCollectionIntactAcrossScenarios() {
-        var requested = new HashSet<>(HOTELS);
-        var complete = evaluate(TEMPORARY, 1, RATINGS, requested);
-        var subset = evaluate(SELECTED_TEMPORARY, 1, RATINGS, requested);
+        Set<String> requested = new HashSet<>(HOTELS);
+        Set<String> complete = evaluate(TEMPORARY, 1, RATINGS, requested);
+        Set<String> subset = evaluate(SELECTED_TEMPORARY, 1, RATINGS, requested);
         assertEquals(Set.of(), evaluate("NO_FAILURE", 1, RATINGS, requested));
         assertEquals(SELECTED, evaluate(SELECTED_TEMPORARY, 1, RATINGS, requested));
         assertEquals(HOTELS, requested);
 
-        var selectedFailure = new FailureDefinition(RATINGS, HotelScope.SELECTED_HOTELS, List.of("boston-01", "boston-03"));
+        FailureDefinition selectedFailure = new FailureDefinition(
+                RATINGS, HotelScope.SELECTED_HOTELS, List.of("boston-01", "boston-03"));
         assertEquals(Map.of("1", List.of(selectedFailure), "2", List.of()),
                 SCENARIOS.findById(SELECTED_TEMPORARY).orElseThrow().attempts());
         requested.clear();
@@ -119,7 +122,7 @@ class FaultInjectorTest {
 
     @Test
     void rejectsInvalidDirectInvocationEvenWhenNoFailureWouldMatch() {
-        var context = new ExperimentContext("NO_FAILURE", 1);
+        ExperimentContext context = new ExperimentContext("NO_FAILURE", 1);
         assertThrows(IllegalArgumentException.class, () -> INJECTOR.evaluate(null, RATINGS, HOTELS));
         assertThrows(IllegalArgumentException.class, () -> INJECTOR.evaluate(context, null, HOTELS));
         assertThrows(IllegalArgumentException.class, () -> INJECTOR.evaluate(context, RATINGS, null));
@@ -157,13 +160,13 @@ class FaultInjectorTest {
 
     private static void assertConcurrentDecisions(List<Callable<Set<String>>> evaluations, List<Set<String>> expected)
             throws Exception {
-        var barrier = new CyclicBarrier(evaluations.size());
-        var tasks = evaluations.stream().<Callable<Set<String>>>map(evaluation -> () -> {
+        CyclicBarrier barrier = new CyclicBarrier(evaluations.size());
+        List<Callable<Set<String>>> tasks = evaluations.stream().<Callable<Set<String>>>map(evaluation -> () -> {
             barrier.await(5, TimeUnit.SECONDS);
             return evaluation.call();
         }).toList();
-        try (var executor = Executors.newFixedThreadPool(tasks.size())) {
-            var futures = executor.invokeAll(tasks, 10, TimeUnit.SECONDS);
+        try (ExecutorService executor = Executors.newFixedThreadPool(tasks.size())) {
+            List<Future<Set<String>>> futures = executor.invokeAll(tasks, 10, TimeUnit.SECONDS);
             for (int i = 0; i < futures.size(); i++) {
                 assertEquals(expected.get(i), futures.get(i).get());
             }

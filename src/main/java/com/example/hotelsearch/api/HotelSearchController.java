@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @RestController
 public class HotelSearchController {
     private static final Logger LOGGER = LoggerFactory.getLogger(HotelSearchController.class);
@@ -38,9 +40,9 @@ public class HotelSearchController {
         } catch (IllegalArgumentException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
         }
-        var context = resolveContext(scenarioId, attempt);
-        var execution = orchestrator.executeSearch(criteria, context);
-        var response = HotelSearchResponseBuilder.build(execution);
+        ExperimentContext context = resolveContext(scenarioId, attempt);
+        SearchExecutionResult execution = orchestrator.executeSearch(criteria, context);
+        HotelSearchResponse response = HotelSearchResponseBuilder.build(execution);
         logExecution(context, execution, response.status());
         return response;
     }
@@ -59,7 +61,7 @@ public class HotelSearchController {
 
     private static void logExecution(ExperimentContext context, SearchExecutionResult execution, SearchStatus status) {
         if (LOGGER.isInfoEnabled()) {
-            var dependencies = execution.dependencyOutcomes().results().stream()
+            List<String> dependencies = execution.dependencyOutcomes().results().stream()
                     .map(result -> "%s=%s affectedHotelIds=%s".formatted(result.service(), result.status(),
                             result.unavailableHotelIds().stream().sorted().toList()))
                     .toList();

@@ -23,8 +23,8 @@ public record FailureDefinition(DependencyService service, HotelScope hotelScope
         if (!hotelIds.isArray()) {
             throw new IllegalArgumentException("hotelIds must be an array when present");
         }
-        var ids = new ArrayList<String>();
-        for (var id : hotelIds) {
+        List<String> ids = new ArrayList<>();
+        for (JsonNode id : hotelIds) {
             if (!id.isTextual()) {
                 throw new IllegalArgumentException("hotelIds[" + ids.size() + "] must be a string");
             }

@@ -1,5 +1,6 @@
 package com.example.hotelsearch.api;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,7 +28,7 @@ class HotelSearchHttpTest {
 
     @Test
     void filtersRealCatalogByNormalizedCityAndEveryConstraint() throws Exception {
-        var response = search("""
+        MockHttpServletResponse response = search("""
                 {"city":"  AUSTIN  ","constraints":[
                   {"field":"nightlyPrice","operator":"LTE","value":112},
                   {"field":"guestRating","operator":"GTE","value":3.5},
@@ -46,14 +47,14 @@ class HotelSearchHttpTest {
 
     @Test
     void filtersByBothBoundsOnTheSameField() throws Exception {
-        var response = search("""
+        MockHttpServletResponse response = search("""
                 {"city":"Austin","constraints":[
                   {"field":"nightlyPrice","operator":"GTE","value":112},
                   {"field":"nightlyPrice","operator":"LT","value":135.5}
                 ]}
                 """);
         assertEquals(200, response.getStatus());
-        var hotels = mapper.readTree(response.getContentAsString()).get("hotels");
+        JsonNode hotels = mapper.readTree(response.getContentAsString()).get("hotels");
         assertEquals(2, hotels.size());
         assertEquals("austin-01", hotels.get(0).get("id").asText());
         assertEquals("austin-09", hotels.get(1).get("id").asText());
@@ -63,7 +64,7 @@ class HotelSearchHttpTest {
     @CsvSource({"nightlyPrice, LT, 112, 1", "guestRating, GT, 4.5, 2", "freeWifi, EQ, false, 2",
             "parking, EQ, false, 4", "breakfast, EQ, true, 4", "freeCancellation, EQ, true, 5"})
     void acceptsEachPublicFieldName(String field, String operator, String value, int expectedMatches) throws Exception {
-        var response = search("""
+        MockHttpServletResponse response = search("""
                 {"city":"Austin","constraints":[{"field":"%s","operator":"%s","value":%s}]}
                 """.formatted(field, operator, value));
         assertEquals(200, response.getStatus());
@@ -72,14 +73,14 @@ class HotelSearchHttpTest {
 
     @Test
     void returnsStableOrderForCityOnlySearch() throws Exception {
-        var response = search("""
+        MockHttpServletResponse response = search("""
                 {"city":"Austin","constraints":[]}
                 """);
         assertEquals(200, response.getStatus());
-        var body = mapper.readTree(response.getContentAsString());
+        JsonNode body = mapper.readTree(response.getContentAsString());
         assertEquals("SUCCESS", body.get("status").asText());
         assertEquals(mapper.createArrayNode(), body.get("warnings"));
-        var hotels = body.get("hotels");
+        JsonNode hotels = body.get("hotels");
         assertEquals(10, hotels.size());
         for (int i = 0; i < hotels.size(); i++) {
             assertEquals("austin-%02d".formatted(i + 1), hotels.get(i).get("id").asText());
@@ -91,8 +92,9 @@ class HotelSearchHttpTest {
         String body = """
                 {"city":"Boston","constraints":[{"field":"guestRating","operator":"GTE","value":4}]}
                 """;
-        var healthy = search(body);
-        var withHeaders = mvc.perform(post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content(body)
+        MockHttpServletResponse healthy = search(body);
+        MockHttpServletResponse withHeaders = mvc.perform(post("/hotels/search")
+                        .contentType(MediaType.APPLICATION_JSON).content(body)
                         .header("X-Experiment-Scenario", "NO_FAILURE").header("X-Experiment-Attempt", "1"))
                 .andReturn().getResponse();
 
@@ -117,7 +119,7 @@ class HotelSearchHttpTest {
             """
     })
     void returnsSuccessfulEmptyArraysForNoMatches(String body) throws Exception {
-        var response = search(body);
+        MockHttpServletResponse response = search(body);
         assertEquals(200, response.getStatus());
         assertEquals(mapper.readTree("""
                 {"status":"SUCCESS","hotels":[],"warnings":[]}
@@ -216,7 +218,7 @@ class HotelSearchHttpTest {
     }
 
     private void assertBadRequest(String body) throws Exception {
-        var response = search(body);
+        MockHttpServletResponse response = search(body);
         assertEquals(400, response.getStatus(), body);
         assertTrue(response.getContentType().startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE));
         assertEquals(400, mapper.readTree(response.getContentAsString()).get("status").asInt());

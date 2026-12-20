@@ -26,21 +26,22 @@ class FaultScenarioStartupTest {
 
     @Test
     void loadsCompleteFailurePairWithMatchingInitialConditions() {
-        var failed = List.of(COMPLETE_RATINGS_FAILURE);
+        List<FailureDefinition> failed = List.of(COMPLETE_RATINGS_FAILURE);
         assertAttempts("RATINGS_TEMPORARY", failed, List.of());
         assertAttempts("RATINGS_PERSISTENT", failed, failed);
     }
 
     @Test
     void loadsSelectedHotelFailurePairWithMatchingInitialConditions() {
-        var failed = List.of(SELECTED_RATINGS_FAILURE);
+        List<FailureDefinition> failed = List.of(SELECTED_RATINGS_FAILURE);
         assertAttempts("RATINGS_PARTIAL_TEMPORARY", failed, List.of());
         assertAttempts("RATINGS_PARTIAL_PERSISTENT", failed, failed);
     }
 
     @Test
     void loadsSimultaneousFailuresWithPartialRecovery() {
-        var amenities = new FailureDefinition(DependencyService.AMENITIES, HotelScope.SELECTED_HOTELS, List.of("boston-02"));
+        FailureDefinition amenities = new FailureDefinition(
+                DependencyService.AMENITIES, HotelScope.SELECTED_HOTELS, List.of("boston-02"));
         assertAttempts("MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", List.of(COMPLETE_RATINGS_FAILURE, amenities),
                 List.of(COMPLETE_RATINGS_FAILURE));
     }

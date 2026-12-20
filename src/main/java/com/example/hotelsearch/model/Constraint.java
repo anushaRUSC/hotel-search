@@ -6,9 +6,9 @@ public record Constraint(ConstraintField field, ComparisonOperator operator, Val
     public boolean matches(Hotel hotel) {
         Object observed = field.read(hotel);
         return switch (value) {
-            case NumericValue(var expected) ->
+            case NumericValue(BigDecimal expected) ->
                     observed instanceof BigDecimal number && operator.matches(number.compareTo(expected));
-            case BooleanValue(var expected) -> observed instanceof Boolean flag && flag == expected;
+            case BooleanValue(boolean expected) -> observed instanceof Boolean flag && flag == expected;
         };
     }
 

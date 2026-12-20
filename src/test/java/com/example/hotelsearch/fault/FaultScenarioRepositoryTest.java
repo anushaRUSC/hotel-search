@@ -34,17 +34,17 @@ class FaultScenarioRepositoryTest {
         String json = oneFailure("""
                 {"service":"PRICING","hotelScope":"SELECTED_HOTELS","hotelIds":["boston-01","boston-02"]}
                 """);
-        var reads = new AtomicInteger();
-        var input = new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8), "test scenarios") {
+        AtomicInteger reads = new AtomicInteger();
+        ByteArrayResource input = new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8), "test scenarios") {
             @Override
             public InputStream getInputStream() throws IOException {
                 reads.incrementAndGet();
                 return super.getInputStream();
             }
         };
-        var repository = new FaultScenarioRepository(input, HOTEL_IDS::contains);
-        var scenario = repository.findById("SAMPLE").orElseThrow();
-        var failures = scenario.attempts().get("1");
+        FaultScenarioRepository repository = new FaultScenarioRepository(input, HOTEL_IDS::contains);
+        FaultScenario scenario = repository.findById("SAMPLE").orElseThrow();
+        List<FailureDefinition> failures = scenario.attempts().get("1");
         assertEquals(new FailureDefinition(DependencyService.PRICING, HotelScope.SELECTED_HOTELS,
                 List.of("boston-01", "boston-02")), failures.getFirst());
         assertSame(scenario, repository.findById("SAMPLE").orElseThrow());
@@ -59,8 +59,9 @@ class FaultScenarioRepositoryTest {
     @ParameterizedTest(name = "{1}")
     @MethodSource("invalidConfigurations")
     void rejectsInvalidConfiguration(String json, String expectedMessage) {
-        var input = new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8), "test scenarios");
-        var error = assertThrows(IllegalStateException.class, () -> new FaultScenarioRepository(input, HOTEL_IDS::contains));
+        ByteArrayResource input = new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8), "test scenarios");
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> new FaultScenarioRepository(input, HOTEL_IDS::contains));
         assertTrue(error.getMessage().contains("test scenarios"), error::getMessage);
         assertTrue(error.getMessage().contains(expectedMessage), error::getMessage);
     }

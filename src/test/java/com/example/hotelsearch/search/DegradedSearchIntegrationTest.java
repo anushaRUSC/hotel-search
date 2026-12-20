@@ -8,6 +8,8 @@ import com.example.hotelsearch.model.Constraint.NumericValue;
 import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.Hotel;
 import com.example.hotelsearch.model.SearchCriteria;
+import com.example.hotelsearch.search.SearchOrchestrator.AttributeOutcomes;
+import com.example.hotelsearch.service.DependencyResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,7 +39,7 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void normalExecutionUsesExistingFilteringAndStableHotelOrder() {
-        var result = orchestrator.executeSearch(PRICE_AND_RATING, ExperimentContext.NO_FAILURE);
+        SearchExecutionResult result = orchestrator.executeSearch(PRICE_AND_RATING, ExperimentContext.NO_FAILURE);
 
         assertIds(result, "boston-01", "boston-02", "boston-04", "boston-07", "boston-08", "boston-10");
         assertEquals(orchestrator.search(PRICE_AND_RATING), result.candidates());
@@ -47,8 +49,8 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void completeRatingsFailureDefersRatingConstraintUntilTheNextAttempt() {
-        var first = execute(PRICE_AND_RATING, "RATINGS_TEMPORARY", 1);
-        var second = execute(PRICE_AND_RATING, "RATINGS_TEMPORARY", 2);
+        SearchExecutionResult first = execute(PRICE_AND_RATING, "RATINGS_TEMPORARY", 1);
+        SearchExecutionResult second = execute(PRICE_AND_RATING, "RATINGS_TEMPORARY", 2);
 
         assertIds(first, "boston-01", "boston-02", "boston-03", "boston-04", "boston-07", "boston-08", "boston-09", "boston-10");
         assertTrue(first.candidates().stream().allMatch(hotel -> hotel.guestRating() == null));
@@ -61,28 +63,28 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void partialRatingsFailurePreservesOtherValuesAndExcludesKnownRatingViolations() {
-        var result = execute(PRICE_AND_RATING, "RATINGS_PARTIAL_TEMPORARY", 1);
+        SearchExecutionResult result = execute(PRICE_AND_RATING, "RATINGS_PARTIAL_TEMPORARY", 1);
 
         assertIds(result, "boston-01", "boston-02", "boston-03", "boston-04", "boston-07", "boston-08", "boston-10");
         assertEquals(new Hotel("boston-01", "Lantern Quay Inn", "Boston", new BigDecimal("119"), null,
                 true, true, false, false), result.candidates().getFirst());
         assertEquals(new BigDecimal("4.8"), result.candidates().get(1).guestRating());
         assertNull(result.candidates().get(2).guestRating());
-        var ratings = result.dependencyOutcomes().attributes().orElseThrow().ratings();
+        DependencyResult<BigDecimal> ratings = result.dependencyOutcomes().attributes().orElseThrow().ratings();
         assertEquals(PARTIAL_FAILURE, ratings.status());
         assertEquals(Set.of("boston-01", "boston-03"), ratings.unavailableHotelIds());
     }
 
     @Test
     void simultaneousFailuresDeferMultipleConstraintsForTheSameHotel() {
-        var noParking = new Constraint(ConstraintField.PARKING, ComparisonOperator.EQ, new BooleanValue(false));
-        var criteria = new SearchCriteria("Boston", List.of(MINIMUM_RATING, noParking, PRICE_LIMIT));
-        var first = execute(criteria, "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1);
+        Constraint noParking = new Constraint(ConstraintField.PARKING, ComparisonOperator.EQ, new BooleanValue(false));
+        SearchCriteria criteria = new SearchCriteria("Boston", List.of(MINIMUM_RATING, noParking, PRICE_LIMIT));
+        SearchExecutionResult first = execute(criteria, "MULTIPLE_DEPENDENCIES_PARTIAL_RECOVERY", 1);
 
         assertIds(first, "boston-02", "boston-03", "boston-09");
         assertEquals(new Hotel("boston-02", "Lantern Quay House", "Boston", new BigDecimal("142.5"), null,
                 null, null, null, false), first.candidates().getFirst());
-        var attributes = first.dependencyOutcomes().attributes().orElseThrow();
+        AttributeOutcomes attributes = first.dependencyOutcomes().attributes().orElseThrow();
         assertEquals(FAILURE, attributes.ratings().status());
         assertEquals(PARTIAL_FAILURE, attributes.amenities().status());
         assertEquals(Set.of("boston-02"), attributes.amenities().unavailableHotelIds());
@@ -91,9 +93,9 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void cityOnlySearchKeepsEveryCandidateThroughPersistentRatingsFailure() {
-        var criteria = new SearchCriteria("Boston", List.of());
-        var healthy = orchestrator.executeSearch(criteria, ExperimentContext.NO_FAILURE);
-        var first = execute(criteria, "RATINGS_PERSISTENT", 1);
+        SearchCriteria criteria = new SearchCriteria("Boston", List.of());
+        SearchExecutionResult healthy = orchestrator.executeSearch(criteria, ExperimentContext.NO_FAILURE);
+        SearchExecutionResult first = execute(criteria, "RATINGS_PERSISTENT", 1);
 
         assertEquals(healthy.candidates().stream().map(Hotel::id).toList(), first.candidates().stream().map(Hotel::id).toList());
         assertTrue(first.candidates().stream().allMatch(hotel -> hotel.guestRating() == null));
@@ -103,8 +105,8 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void preservesAnUnrelatedDependencyFailureWhenAffectedHotelsAreFilteredOut() {
-        var criteria = new SearchCriteria("Boston", List.of(priceBelow("119")));
-        var result = execute(criteria, "RATINGS_PARTIAL_TEMPORARY", 1);
+        SearchCriteria criteria = new SearchCriteria("Boston", List.of(priceBelow("119")));
+        SearchExecutionResult result = execute(criteria, "RATINGS_PARTIAL_TEMPORARY", 1);
 
         assertIds(result, "boston-07", "boston-08");
         assertEquals(orchestrator.search(criteria), result.candidates());
@@ -115,18 +117,18 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void preservesExecutedFailureWhenNoCandidateMeetsAnAvailableConstraint() {
-        var result = execute(new SearchCriteria("Boston", List.of(priceBelow("0"))), "RATINGS_TEMPORARY", 1);
+        SearchExecutionResult result = execute(new SearchCriteria("Boston", List.of(priceBelow("0"))), "RATINGS_TEMPORARY", 1);
 
         assertTrue(result.candidates().isEmpty());
         assertTrue(result.dependencyOutcomes().hasFailures());
-        var ratings = result.dependencyOutcomes().attributes().orElseThrow().ratings();
+        DependencyResult<BigDecimal> ratings = result.dependencyOutcomes().attributes().orElseThrow().ratings();
         assertEquals(FAILURE, ratings.status());
         assertEquals(result.dependencyOutcomes().inventory().availableData().keySet(), ratings.unavailableHotelIds());
     }
 
     @Test
     void emptyInventorySkipsAttributeCallsAndReportsNoFailure() {
-        var result = execute(new SearchCriteria("Unlisted City", List.of()), "RATINGS_TEMPORARY", 1);
+        SearchExecutionResult result = execute(new SearchCriteria("Unlisted City", List.of()), "RATINGS_TEMPORARY", 1);
 
         assertTrue(result.candidates().isEmpty());
         assertEquals(SUCCESS, result.dependencyOutcomes().inventory().status());
@@ -137,8 +139,8 @@ class DegradedSearchIntegrationTest {
 
     @Test
     void selectedFailureOutsideTheRequestedCityHasNoEffect() {
-        var criteria = new SearchCriteria("Austin", List.of(MINIMUM_RATING));
-        var result = execute(criteria, "RATINGS_PARTIAL_TEMPORARY", 1);
+        SearchCriteria criteria = new SearchCriteria("Austin", List.of(MINIMUM_RATING));
+        SearchExecutionResult result = execute(criteria, "RATINGS_PARTIAL_TEMPORARY", 1);
 
         assertEquals(orchestrator.executeSearch(criteria, ExperimentContext.NO_FAILURE), result);
         assertFalse(result.dependencyOutcomes().hasFailures());

@@ -9,6 +9,7 @@ import com.example.hotelsearch.model.Constraint.NumericValue;
 import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.Hotel;
 import com.example.hotelsearch.model.SearchCriteria;
+import com.example.hotelsearch.search.SearchOrchestrator.DependencyOutcomes;
 import com.example.hotelsearch.service.AmenitiesService.Amenities;
 import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.DependencyStatus;
@@ -40,16 +41,16 @@ class SearchOrchestratorTest {
             "GTE, 4, true", "GTE, 4.01, false"
     })
     void comparesDecimalsAndHandlesBoundaries(ComparisonOperator operator, String expected, boolean matches) {
-        var observed = new Hotel("a", "Alpha", "Austin", null, new BigDecimal("4.00"), null, null, null, null);
+        Hotel observed = new Hotel("a", "Alpha", "Austin", null, new BigDecimal("4.00"), null, null, null, null);
         assertEquals(matches, numeric(ConstraintField.GUEST_RATING, operator, expected).matches(observed));
     }
 
     @Test
     void aggregatesEachServiceInStableOrderAndPreservesMissingFalseAndZero() {
-        var first = new InventoryHotel("a", "Alpha", "Austin");
-        var second = new InventoryHotel("b", "Beta", "Austin");
-        var expectedIds = List.of("a", "b");
-        var orchestrator = new SearchOrchestrator((city, context) -> {
+        InventoryHotel first = new InventoryHotel("a", "Alpha", "Austin");
+        InventoryHotel second = new InventoryHotel("b", "Beta", "Austin");
+        List<String> expectedIds = List.of("a", "b");
+        SearchOrchestrator orchestrator = new SearchOrchestrator((city, context) -> {
             assertEquals("Austin", city);
             assertSame(ExperimentContext.NO_FAILURE, context);
             return new DependencyResult<>(DependencyService.INVENTORY, Map.of("b", second, "a", first), Set.of());
@@ -72,9 +73,9 @@ class SearchOrchestratorTest {
             return new DependencyResult<>(DependencyService.CANCELLATION, Map.of("a", false), Set.of());
         });
 
-        var all = orchestrator.search(new SearchCriteria("Austin", List.of()));
+        List<Hotel> all = orchestrator.search(new SearchCriteria("Austin", List.of()));
         assertEquals(expectedIds, all.stream().map(Hotel::id).toList());
-        var alpha = all.getFirst();
+        Hotel alpha = all.getFirst();
         assertEquals(BigDecimal.ZERO, alpha.nightlyPrice());
         assertEquals(new BigDecimal("4.25"), alpha.guestRating());
         assertFalse(alpha.freeWifi());
@@ -85,9 +86,9 @@ class SearchOrchestratorTest {
         assertNull(all.getLast().freeWifi());
         assertNull(all.getLast().freeCancellation());
 
-        var zero = numeric(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.EQ, "0.00");
-        var noWifi = new Constraint(ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
-        var highRating = numeric(ConstraintField.GUEST_RATING, ComparisonOperator.GTE, "4.5");
+        Constraint zero = numeric(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.EQ, "0.00");
+        Constraint noWifi = new Constraint(ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
+        Constraint highRating = numeric(ConstraintField.GUEST_RATING, ComparisonOperator.GTE, "4.5");
         assertEquals(List.of(alpha), orchestrator.search(new SearchCriteria("Austin", List.of(zero))));
         assertEquals(List.of(alpha), orchestrator.search(new SearchCriteria("Austin", List.of(noWifi))));
         assertEquals(List.of(), orchestrator.search(new SearchCriteria("Austin", List.of(zero, highRating))));
@@ -95,16 +96,16 @@ class SearchOrchestratorTest {
 
     @Test
     void retainsFailedInventoryAndSkipsDependentCallsWithoutCandidates() {
-        var context = new ExperimentContext("INVENTORY_FAILURE", 1);
-        var failure = new DependencyResult<InventoryHotel>(DependencyService.INVENTORY, Map.of(), Set.of("a"));
-        var orchestrator = new SearchOrchestrator((city, actualContext) -> failure,
+        ExperimentContext context = new ExperimentContext("INVENTORY_FAILURE", 1);
+        DependencyResult<InventoryHotel> failure = new DependencyResult<>(DependencyService.INVENTORY, Map.of(), Set.of("a"));
+        SearchOrchestrator orchestrator = new SearchOrchestrator((city, actualContext) -> failure,
                 (ids, actualContext) -> fail("unexpected pricing call"),
                 (ids, actualContext) -> fail("unexpected ratings call"),
                 (ids, actualContext) -> fail("unexpected amenities call"),
                 (ids, actualContext) -> fail("unexpected cancellation call"));
 
-        var result = orchestrator.executeSearch(new SearchCriteria("Austin", List.of()), context);
-        var outcomes = result.dependencyOutcomes();
+        SearchExecutionResult result = orchestrator.executeSearch(new SearchCriteria("Austin", List.of()), context);
+        DependencyOutcomes outcomes = result.dependencyOutcomes();
         assertSame(failure, outcomes.inventory());
         assertEquals(DependencyStatus.FAILURE, outcomes.inventory().status());
         assertTrue(outcomes.candidates().isEmpty());
@@ -116,14 +117,15 @@ class SearchOrchestratorTest {
 
     @Test
     void defersOnlyActualPerHotelFailuresWhilePreservingObservedZeroAndFalse() {
-        var context = new ExperimentContext("PRICING_PARTIAL", 1);
-        var inventory = new DependencyResult<>(DependencyService.INVENTORY, Map.of(
+        ExperimentContext context = new ExperimentContext("PRICING_PARTIAL", 1);
+        DependencyResult<InventoryHotel> inventory = new DependencyResult<>(DependencyService.INVENTORY, Map.of(
                 "a", new InventoryHotel("a", "Alpha", "Austin"),
                 "b", new InventoryHotel("b", "Beta", "Austin"),
                 "c", new InventoryHotel("c", "Gamma", "Austin")), Set.of());
-        var pricing = new DependencyResult<>(DependencyService.PRICING, Map.of("a", BigDecimal.ZERO), Set.of("b"));
-        var withoutWifi = new Amenities(false, null, null);
-        var orchestrator = new SearchOrchestrator((city, actualContext) -> {
+        DependencyResult<BigDecimal> pricing = new DependencyResult<>(DependencyService.PRICING,
+                Map.of("a", BigDecimal.ZERO), Set.of("b"));
+        Amenities withoutWifi = new Amenities(false, null, null);
+        SearchOrchestrator orchestrator = new SearchOrchestrator((city, actualContext) -> {
             assertSame(context, actualContext);
             return inventory;
         }, (ids, actualContext) -> {
@@ -140,10 +142,10 @@ class SearchOrchestratorTest {
             assertSame(context, actualContext);
             return new DependencyResult<>(DependencyService.CANCELLATION, Map.of(), Set.of());
         });
-        var zero = numeric(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.EQ, "0.00");
-        var noWifi = new Constraint(ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
+        Constraint zero = numeric(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.EQ, "0.00");
+        Constraint noWifi = new Constraint(ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
 
-        var result = orchestrator.executeSearch(new SearchCriteria("Austin", List.of(zero, noWifi)), context);
+        SearchExecutionResult result = orchestrator.executeSearch(new SearchCriteria("Austin", List.of(zero, noWifi)), context);
 
         assertEquals(List.of("a", "b"), result.candidates().stream().map(Hotel::id).toList());
         assertEquals(BigDecimal.ZERO, result.candidates().getFirst().nightlyPrice());

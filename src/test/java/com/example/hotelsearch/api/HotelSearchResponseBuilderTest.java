@@ -26,8 +26,8 @@ class HotelSearchResponseBuilderTest {
 
     @Test
     void mapsDomainValuesToThePublicHotel() {
-        var hotel = new Hotel("a", "Alpha", "Austin", BigDecimal.ZERO, null, null, false, true, null);
-        var result = new HotelResult("a", "Alpha", "Austin", BigDecimal.ZERO, null, null, false, true, null);
+        Hotel hotel = new Hotel("a", "Alpha", "Austin", BigDecimal.ZERO, null, null, false, true, null);
+        HotelResult result = new HotelResult("a", "Alpha", "Austin", BigDecimal.ZERO, null, null, false, true, null);
         assertEquals(new HotelSearchResponse(SearchStatus.SUCCESS, List.of(result), List.of()),
                 HotelSearchResponseBuilder.build(withInventory(List.of(hotel), Set.of())));
     }
@@ -40,8 +40,10 @@ class HotelSearchResponseBuilderTest {
     }
 
     private static SearchExecutionResult withInventory(List<Hotel> hotels, Set<String> unavailableIds) {
-        var candidates = hotels.stream().map(hotel -> new InventoryHotel(hotel.id(), hotel.name(), hotel.city())).toList();
-        var inventory = new DependencyResult<>(DependencyService.INVENTORY,
+        List<InventoryHotel> candidates = hotels.stream()
+                .map(hotel -> new InventoryHotel(hotel.id(), hotel.name(), hotel.city()))
+                .toList();
+        DependencyResult<InventoryHotel> inventory = new DependencyResult<>(DependencyService.INVENTORY,
                 candidates.stream().collect(toUnmodifiableMap(InventoryHotel::id, hotel -> hotel)), unavailableIds);
         return new SearchExecutionResult(hotels, new DependencyOutcomes(inventory, candidates, Optional.empty()));
     }

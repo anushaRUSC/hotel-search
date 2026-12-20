@@ -37,7 +37,7 @@ class ExperimentContextResolverTest {
     @ParameterizedTest
     @ValueSource(strings = {"MISSING", "ratings_temporary", " RATINGS_TEMPORARY"})
     void rejectsUnknownScenarioId(String scenarioId) {
-        var error = assertThrows(IllegalArgumentException.class, () -> RESOLVER.resolve(scenarioId, "1"));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> RESOLVER.resolve(scenarioId, "1"));
         assertTrue(error.getMessage().contains(scenarioId));
     }
 

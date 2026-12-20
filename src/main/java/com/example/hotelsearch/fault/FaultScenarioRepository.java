@@ -10,12 +10,14 @@ import com.fasterxml.jackson.databind.type.LogicalType;
 import org.springframework.core.io.Resource;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public final class FaultScenarioRepository {
@@ -34,7 +36,7 @@ public final class FaultScenarioRepository {
     private final Map<String, FaultScenario> scenarios;
 
     public FaultScenarioRepository(Resource resource, Predicate<String> hotelIdExists) {
-        try (var input = resource.getInputStream()) {
+        try (InputStream input = resource.getInputStream()) {
             FaultScenarioConfiguration configuration = READER.readValue(input);
             scenarios = indexScenarios(configuration, hotelIdExists);
         } catch (IOException | IllegalArgumentException error) {
@@ -56,9 +58,9 @@ public final class FaultScenarioRepository {
         if (configuration == null || configuration.scenarios() == null) {
             throw invalid("scenarios", "must be an array");
         }
-        var byId = new HashMap<String, FaultScenario>();
+        Map<String, FaultScenario> byId = new HashMap<>();
         for (int i = 0; i < configuration.scenarios().size(); i++) {
-            var scenario = configuration.scenarios().get(i);
+            FaultScenario scenario = configuration.scenarios().get(i);
             String path = "scenarios[" + i + "]";
             if (scenario == null) {
                 throw invalid(path, "must be an object");
@@ -93,14 +95,14 @@ public final class FaultScenarioRepository {
             if (!attempts.containsKey(attempt)) {
                 throw invalid(path, "attempt is required");
             }
-            var failures = attempts.get(attempt);
+            List<FailureDefinition> failures = attempts.get(attempt);
             if (failures == null) {
                 throw invalid(path, "must be an array");
             }
-            var services = EnumSet.noneOf(DependencyService.class);
+            EnumSet<DependencyService> services = EnumSet.noneOf(DependencyService.class);
             for (int i = 0; i < failures.size(); i++) {
                 String failurePath = path + "[" + i + "]";
-                var failure = failures.get(i);
+                FailureDefinition failure = failures.get(i);
                 if (failure == null) {
                     throw invalid(failurePath, "failure definition must be an object");
                 }
@@ -119,7 +121,7 @@ public final class FaultScenarioRepository {
         if (failure.hotelScope() == null) {
             throw invalid(path + ".hotelScope", "hotelScope is required");
         }
-        var ids = failure.hotelIds();
+        List<String> ids = failure.hotelIds();
         if (failure.hotelScope() == HotelScope.ALL_HOTELS) {
             if (ids != null) {
                 throw invalid(path + ".hotelIds", "must be omitted for ALL_HOTELS");
@@ -129,7 +131,7 @@ public final class FaultScenarioRepository {
         if (ids == null || ids.isEmpty()) {
             throw invalid(path + ".hotelIds", "must be a nonempty array for SELECTED_HOTELS");
         }
-        var seen = new HashSet<String>();
+        Set<String> seen = new HashSet<>();
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             String idPath = path + ".hotelIds[" + i + "]";

@@ -16,7 +16,7 @@ public final class ConstraintVerificationEngine {
         for (Constraint constraint : constraints) {
             verifications.add(new ConstraintVerification(constraint, stateFor(hotel, constraint)));
         }
-        return new HotelVerificationResult(hotel.id(), verifications);
+        return new HotelVerificationResult(hotel, verifications);
     }
 
     private static VerificationState stateFor(Hotel hotel, Constraint constraint) {

@@ -14,6 +14,9 @@ import com.example.hotelsearch.service.InventoryService;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
 import com.example.hotelsearch.service.PricingService;
 import com.example.hotelsearch.service.RatingsService;
+import com.example.hotelsearch.verification.ConstraintVerification;
+import com.example.hotelsearch.verification.ConstraintVerificationEngine;
+import com.example.hotelsearch.verification.HotelVerificationResult;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -30,6 +33,7 @@ public class SearchOrchestrator {
     private final RatingsService ratings;
     private final AmenitiesService amenities;
     private final CancellationService cancellation;
+    private final ConstraintVerificationEngine verificationEngine = new ConstraintVerificationEngine();
 
     public SearchOrchestrator(InventoryService inventory, PricingService pricing, RatingsService ratings,
                               AmenitiesService amenities, CancellationService cancellation) {
@@ -62,13 +66,12 @@ public class SearchOrchestrator {
         // Join the available attributes to each inventory hotel by ID, leaving unavailable fields null.
         List<Hotel> assembledHotels = assembleHotels(dependencyOutcomes.candidates(), attributeOutcomes);
 
-        // Apply constraints in request order. If a dependency failure blocks a check for a hotel,
-        // keep that hotel eligible and continue checking its remaining constraints.
+        // Verify every constraint before deciding whether to keep a hotel.
         // Example Boston request with guestRating >= 4 followed by nightlyPrice < 200.
-        // On attempt 1 of RATINGS_PARTIAL_TEMPORARY, Ratings fails for boston-03 and its rating is null.
-        // boston-03 stays eligible through the rating check. Its $165 nightly price passes the second
-        // constraint, so eligibleHotels includes boston-03 with a null guestRating.
-        List<Hotel> eligibleHotels = filterEligibleHotels(assembledHotels, criteria.constraints(), attributeOutcomes);
+        // On attempt 1 of RATINGS_PARTIAL_TEMPORARY, boston-03's rating is UNVERIFIED after a
+        // Ratings failure, and its $165 price is SATISFIED. Keep the hotel with both results.
+        List<HotelVerificationResult> eligibleHotels = verifyAndFilterHotels(
+                assembledHotels, criteria.constraints(), attributeOutcomes);
         // Response status and warnings use the original dependency outcomes even if filtering leaves no hotels.
         return new SearchExecutionResult(eligibleHotels, dependencyOutcomes);
     }
@@ -91,23 +94,32 @@ public class SearchOrchestrator {
         return assembledHotels;
     }
 
-    private static List<Hotel> filterEligibleHotels(List<Hotel> assembledHotels, List<Constraint> constraints,
-                                                   AttributeOutcomes attributeOutcomes) {
-        List<Hotel> remainingHotels = assembledHotels;
-        // Each constraint starts with the previous pass's survivors in hotel ID order.
-        for (Constraint constraint : constraints) {
-            List<Hotel> eligibleAfterConstraint = new ArrayList<>();
-            for (Hotel hotel : remainingHotels) {
-                boolean matchesConstraint = constraint.matches(hotel);
-                // Keep this hotel for the next constraint if a dependency failure made this field unavailable.
-                // A naturally missing value still fails the constraint.
-                if (matchesConstraint || attributeOutcomes.isUnavailable(constraint.field(), hotel.id())) {
-                    eligibleAfterConstraint.add(hotel);
-                }
+    private List<HotelVerificationResult> verifyAndFilterHotels(List<Hotel> assembledHotels, List<Constraint> constraints,
+                                                                AttributeOutcomes attributeOutcomes) {
+        List<HotelVerificationResult> eligibleHotels = new ArrayList<>();
+        for (Hotel hotel : assembledHotels) {
+            HotelVerificationResult verification = verificationEngine.verify(hotel, constraints);
+            if (isEligible(verification, attributeOutcomes)) {
+                eligibleHotels.add(verification);
             }
-            remainingHotels = eligibleAfterConstraint;
         }
-        return remainingHotels;
+        return eligibleHotels;
+    }
+
+    private static boolean isEligible(HotelVerificationResult hotelVerification, AttributeOutcomes attributeOutcomes) {
+        for (ConstraintVerification verification : hotelVerification.constraintVerifications()) {
+            boolean eligible = switch (verification.state()) {
+                case SATISFIED -> true;
+                case VIOLATED -> false;
+                // A dependency failure allows retention. A naturally missing field keeps the legacy behavior.
+                case UNVERIFIED -> attributeOutcomes.isUnavailable(
+                        verification.constraint().field(), hotelVerification.hotelId());
+            };
+            if (!eligible) {
+                return false;
+            }
+        }
+        return true;
     }
 
     DependencyOutcomes executeDependencies(String city, ExperimentContext context) {

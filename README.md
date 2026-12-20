@@ -166,7 +166,7 @@ The selected scenario, attempt, and actual dependency outcomes are recorded in s
 
 ## Constraint verification
 
-Milestone 3.1 adds `ConstraintVerificationEngine.verify(Hotel, List<Constraint>)`. This standalone Java component evaluates each constraint against the supplied hotel. It returns the hotel ID and an immutable list of the original constraints paired with their verification states, in request order. Repeated constraints each receive an entry, and a violation leaves the remaining checks to run. Milestone 3.2 will integrate the engine into search filtering.
+Milestone 3.1 adds `ConstraintVerificationEngine.verify(Hotel, List<Constraint>)`. The engine evaluates each constraint against the supplied hotel and pairs the hotel with an immutable list of verification results in request order. Repeated constraints each receive an entry, and a violation leaves the remaining checks to run.
 
 For an aggregated `boston-01` with a nightly price of `119`, a `null` guest rating, and free Wi-Fi, the engine returns these states.
 
@@ -177,6 +177,10 @@ For an aggregated `boston-01` with a nightly price of `119`, a `null` guest rati
 | `freeWifi EQ true` | `SATISFIED` |
 
 An available value that fails a constraint yields `VIOLATED`. Numeric zero and Boolean false participate in the same comparisons as other available values. The research compares explicit verification states with conventional error responses and enhanced prompting under a shared recovery budget. Composite constraints and the mandatory nightly fee use case are deferred. See the [research specification](RESEARCH_SPEC.md#research-objective).
+
+Milestone 3.2 uses the engine for candidate filtering after dependency data has been aggregated. A `VIOLATED` constraint excludes the hotel. An `UNVERIFIED` constraint caused by a dependency failure leaves it eligible if its other constraints allow it. Naturally missing constrained attributes retain the legacy exclusion behavior. City-only searches return the discovered candidates with empty verification lists.
+
+The internal `SearchExecutionResult` keeps each eligible hotel with its ordered verification results and retains all executed dependency outcomes. Public status and warnings still come from the actual dependency outcomes. All future API contracts will use the same candidate filtering. Milestone 4 will expose the verification results through Contract C.
 
 ## Architecture
 

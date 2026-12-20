@@ -1,11 +1,18 @@
 package com.example.hotelsearch.api;
 
 import com.example.hotelsearch.fault.DependencyService;
+import com.example.hotelsearch.model.ComparisonOperator;
+import com.example.hotelsearch.model.Constraint;
+import com.example.hotelsearch.model.Constraint.BooleanValue;
+import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.Hotel;
 import com.example.hotelsearch.search.SearchExecutionResult;
 import com.example.hotelsearch.search.SearchOrchestrator.DependencyOutcomes;
 import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
+import com.example.hotelsearch.verification.ConstraintVerification;
+import com.example.hotelsearch.verification.HotelVerificationResult;
+import com.example.hotelsearch.verification.VerificationState;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -27,9 +34,12 @@ class HotelSearchResponseBuilderTest {
     @Test
     void mapsDomainValuesToThePublicHotel() {
         Hotel hotel = new Hotel("a", "Alpha", "Austin", BigDecimal.ZERO, null, null, false, true, null);
+        Constraint parking = new Constraint(ConstraintField.PARKING, ComparisonOperator.EQ, new BooleanValue(false));
+        HotelVerificationResult verification = new HotelVerificationResult(hotel,
+                List.of(new ConstraintVerification(parking, VerificationState.SATISFIED)));
         HotelResult result = new HotelResult("a", "Alpha", "Austin", BigDecimal.ZERO, null, null, false, true, null);
         assertEquals(new HotelSearchResponse(SearchStatus.SUCCESS, List.of(result), List.of()),
-                HotelSearchResponseBuilder.build(withInventory(List.of(hotel), Set.of())));
+                HotelSearchResponseBuilder.build(withInventory(List.of(verification), Set.of())));
     }
 
     @Test
@@ -39,12 +49,13 @@ class HotelSearchResponseBuilderTest {
                 HotelSearchResponseBuilder.build(withInventory(List.of(), Set.of("a"))));
     }
 
-    private static SearchExecutionResult withInventory(List<Hotel> hotels, Set<String> unavailableIds) {
-        List<InventoryHotel> candidates = hotels.stream()
+    private static SearchExecutionResult withInventory(List<HotelVerificationResult> eligibleHotels, Set<String> unavailableIds) {
+        List<InventoryHotel> candidates = eligibleHotels.stream()
+                .map(HotelVerificationResult::hotel)
                 .map(hotel -> new InventoryHotel(hotel.id(), hotel.name(), hotel.city()))
                 .toList();
         DependencyResult<InventoryHotel> inventory = new DependencyResult<>(DependencyService.INVENTORY,
                 candidates.stream().collect(toUnmodifiableMap(InventoryHotel::id, hotel -> hotel)), unavailableIds);
-        return new SearchExecutionResult(hotels, new DependencyOutcomes(inventory, candidates, Optional.empty()));
+        return new SearchExecutionResult(eligibleHotels, new DependencyOutcomes(inventory, candidates, Optional.empty()));
     }
 }

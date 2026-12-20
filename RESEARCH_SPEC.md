@@ -73,6 +73,7 @@ The orchestrator retains Inventory's outcome and any attribute outcomes it actua
 ### Ground-truth isolation
 
 - Treat `hotels.json` and its in-memory catalog as immutable ground truth. Simulate failures in downstream service outcomes. Each service exposes only the attributes it owns and evaluates the applicable failure before retrieving the affected attributes from the catalog.
+- The research assumes that the original experimental hotel catalog has a value for every supported constraint field. Missing attributes during experimental searches arise from injected dependency failures. Naturally missing source data is outside the research scope. Final experimental catalog completeness will be validated during protocol preparation in Milestone 8.
 - The Search Orchestrator obtains all hotel data through downstream service interfaces. Within the search backend, complete records are confined to the simulated service implementations and their catalog.
 - Represent unavailable attributes as `null`. Preserve observed `false` and `0` values as valid evidence.
 
@@ -96,7 +97,13 @@ The standalone engine evaluates one aggregated hotel against its requested const
 
 The engine returns `SATISFIED` when an available value meets a constraint, `VIOLATED` when an available value fails it, and `UNVERIFIED` when the corresponding attribute is `null`. It uses the existing decimal and Boolean comparisons and treats `0` and `false` as observed values. Invalid constraint definitions are rejected during construction. Each evaluation is independent, including evaluations that follow a violation.
 
-Milestone 3.2 will integrate the engine into search filtering. The experimental API contracts will expose verification metadata in a later milestone.
+### Milestone 3.2 verification-based filtering
+
+The orchestrator runs the verification engine once per aggregated hotel, evaluating all requested constraints in order before deciding whether to retain the candidate. `SATISFIED` permits retention. `VIOLATED` excludes the hotel. `UNVERIFIED` permits retention when the corresponding dependency reports the hotel as unavailable and no known constraint is violated. The existing dependency outcomes also preserve legacy filtering for naturally missing constrained values. City-only searches retain the discovered candidates with empty verification lists.
+
+`SearchExecutionResult` pairs each retained hotel with its immutable, ordered constraint verification list in hotel ID order. Candidates with `UNVERIFIED` constraints are eligible for further evaluation. The result also retains every dependency outcome from the search, even when filtering excludes all affected hotels. The API derives execution status and warnings from those outcomes.
+
+All experimental API contracts will use this common filtering result. Verification results stay internal in Milestone 3.2. Milestone 4 will expose them through Contract C.
 
 ### Experimental fairness and isolation
 

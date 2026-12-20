@@ -94,6 +94,7 @@ class ConstraintVerificationEngineTest {
         HotelVerificationResult result = engine.verify(hotel, CONSTRAINTS);
 
         assertEquals("boston-01", result.hotelId());
+        assertSame(hotel, result.hotel());
         assertEquals(List.of(new ConstraintVerification(PRICE_LIMIT, state), new ConstraintVerification(MINIMUM_RATING, state),
                 new ConstraintVerification(REQUIRES_WIFI, state)), result.constraintVerifications());
     }
@@ -126,8 +127,8 @@ class ConstraintVerificationEngineTest {
 
     @Test
     void returnsAnEmptyListForACityOnlySearch() {
-        assertEquals(new HotelVerificationResult("boston-01", List.of()),
-                engine.verify(hotel(new BigDecimal("119"), null, true), List.of()));
+        Hotel hotel = hotel(new BigDecimal("119"), null, true);
+        assertEquals(new HotelVerificationResult(hotel, List.of()), engine.verify(hotel, List.of()));
     }
 
     @Test

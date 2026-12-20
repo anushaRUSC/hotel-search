@@ -14,6 +14,7 @@ import com.example.hotelsearch.service.AmenitiesService.Amenities;
 import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.DependencyStatus;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
+import com.example.hotelsearch.verification.ConstraintVerification;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.example.hotelsearch.verification.VerificationState.SATISFIED;
+import static com.example.hotelsearch.verification.VerificationState.UNVERIFIED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -152,6 +155,10 @@ class SearchOrchestratorTest {
         assertFalse(result.candidates().getFirst().freeWifi());
         assertNull(result.candidates().getLast().nightlyPrice());
         assertFalse(result.candidates().getLast().freeWifi());
+        assertEquals(List.of(new ConstraintVerification(zero, SATISFIED), new ConstraintVerification(noWifi, SATISFIED)),
+                result.eligibleHotels().getFirst().constraintVerifications());
+        assertEquals(List.of(new ConstraintVerification(zero, UNVERIFIED), new ConstraintVerification(noWifi, SATISFIED)),
+                result.eligibleHotels().getLast().constraintVerifications());
         assertSame(pricing, result.dependencyOutcomes().attributes().orElseThrow().pricing());
     }
 

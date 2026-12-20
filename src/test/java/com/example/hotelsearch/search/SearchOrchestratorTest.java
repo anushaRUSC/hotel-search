@@ -1,5 +1,7 @@
 package com.example.hotelsearch.search;
 
+import com.example.hotelsearch.fault.DependencyService;
+import com.example.hotelsearch.fault.ExperimentContext;
 import com.example.hotelsearch.model.ComparisonOperator;
 import com.example.hotelsearch.model.Constraint;
 import com.example.hotelsearch.model.Constraint.BooleanValue;
@@ -8,6 +10,8 @@ import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.Hotel;
 import com.example.hotelsearch.model.SearchCriteria;
 import com.example.hotelsearch.service.AmenitiesService.Amenities;
+import com.example.hotelsearch.service.DependencyResult;
+import com.example.hotelsearch.service.DependencyStatus;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,11 +20,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 class SearchOrchestratorTest {
     @ParameterizedTest
@@ -41,21 +49,27 @@ class SearchOrchestratorTest {
         var first = new InventoryHotel("a", "Alpha", "Austin");
         var second = new InventoryHotel("b", "Beta", "Austin");
         var expectedIds = List.of("a", "b");
-        var orchestrator = new SearchOrchestrator(city -> {
+        var orchestrator = new SearchOrchestrator((city, context) -> {
             assertEquals("Austin", city);
-            return List.of(second, first);
-        }, ids -> {
+            assertSame(ExperimentContext.NO_FAILURE, context);
+            return new DependencyResult<>(DependencyService.INVENTORY, Map.of("b", second, "a", first), Set.of());
+        }, (ids, context) -> {
             assertEquals(expectedIds, ids);
-            return Map.of("a", BigDecimal.ZERO);
-        }, ids -> {
+            assertSame(ExperimentContext.NO_FAILURE, context);
+            return new DependencyResult<>(DependencyService.PRICING, Map.of("a", BigDecimal.ZERO), Set.of());
+        }, (ids, context) -> {
             assertEquals(expectedIds, ids);
-            return Map.of("a", new BigDecimal("4.25"), "b", new BigDecimal("4.5"));
-        }, ids -> {
+            assertSame(ExperimentContext.NO_FAILURE, context);
+            return new DependencyResult<>(DependencyService.RATINGS,
+                    Map.of("a", new BigDecimal("4.25"), "b", new BigDecimal("4.5")), Set.of());
+        }, (ids, context) -> {
             assertEquals(expectedIds, ids);
-            return Map.of("a", new Amenities(false, true, null));
-        }, ids -> {
+            assertSame(ExperimentContext.NO_FAILURE, context);
+            return new DependencyResult<>(DependencyService.AMENITIES, Map.of("a", new Amenities(false, true, null)), Set.of());
+        }, (ids, context) -> {
             assertEquals(expectedIds, ids);
-            return Map.of("a", false);
+            assertSame(ExperimentContext.NO_FAILURE, context);
+            return new DependencyResult<>(DependencyService.CANCELLATION, Map.of("a", false), Set.of());
         });
 
         var all = orchestrator.search(new SearchCriteria("Austin", List.of()));
@@ -77,6 +91,24 @@ class SearchOrchestratorTest {
         assertEquals(List.of(alpha), orchestrator.search(new SearchCriteria("Austin", List.of(zero))));
         assertEquals(List.of(alpha), orchestrator.search(new SearchCriteria("Austin", List.of(noWifi))));
         assertEquals(List.of(), orchestrator.search(new SearchCriteria("Austin", List.of(zero, highRating))));
+    }
+
+    @Test
+    void retainsFailedInventoryAndSkipsDependentCallsWithoutCandidates() {
+        var context = new ExperimentContext("INVENTORY_FAILURE", 1);
+        var failure = new DependencyResult<InventoryHotel>(DependencyService.INVENTORY, Map.of(), Set.of("a"));
+        var orchestrator = new SearchOrchestrator((city, actualContext) -> failure,
+                (ids, actualContext) -> fail("unexpected pricing call"),
+                (ids, actualContext) -> fail("unexpected ratings call"),
+                (ids, actualContext) -> fail("unexpected amenities call"),
+                (ids, actualContext) -> fail("unexpected cancellation call"));
+
+        var outcomes = orchestrator.executeDependencies("Austin", context);
+        assertSame(failure, outcomes.inventory());
+        assertEquals(DependencyStatus.FAILURE, outcomes.inventory().status());
+        assertTrue(outcomes.candidates().isEmpty());
+        assertTrue(outcomes.attributes().isEmpty());
+        assertThrows(IllegalStateException.class, () -> orchestrator.search(new SearchCriteria("Austin", List.of())));
     }
 
     private static Constraint numeric(ConstraintField field, ComparisonOperator operator, String value) {

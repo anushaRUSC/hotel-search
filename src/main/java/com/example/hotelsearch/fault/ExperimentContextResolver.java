@@ -12,8 +12,8 @@ public final class ExperimentContextResolver {
 
     public ExperimentContext resolve(String scenarioId, String attempt) {
         if (scenarioId == null && attempt == null) {
-            scenarioId = "NO_FAILURE";
-            attempt = "1";
+            scenarios.requireById(ExperimentContext.NO_FAILURE.scenarioId());
+            return ExperimentContext.NO_FAILURE;
         }
         if (scenarioId == null || attempt == null) {
             throw new IllegalArgumentException("experiment scenario ID and attempt must be supplied together");

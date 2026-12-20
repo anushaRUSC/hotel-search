@@ -1,9 +1,9 @@
 package com.example.hotelsearch.service;
 
-import java.util.List;
+import com.example.hotelsearch.fault.ExperimentContext;
 
 public interface InventoryService {
-    List<InventoryHotel> findByCity(String city);
+    DependencyResult<InventoryHotel> findByCity(String city, ExperimentContext context);
 
     record InventoryHotel(String id, String name, String city) {
     }

@@ -6,13 +6,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 final class HotelCatalog {
     private final Map<String, Entry> entries;
+    private final Map<String, List<String>> hotelIdsByCity;
 
     HotelCatalog(ObjectMapper mapper) throws IOException {
         try (var input = HotelCatalog.class.getResourceAsStream("/hotels.json")) {
@@ -21,6 +25,7 @@ final class HotelCatalog {
             }
             var hotels = mapper.readValue(input, Entry[].class);
             var byId = new HashMap<String, Entry>();
+            var byCity = new TreeMap<String, List<String>>(String.CASE_INSENSITIVE_ORDER);
             for (var hotel : hotels) {
                 if (hotel.id() == null || hotel.id().isBlank() || hotel.name() == null || hotel.name().isBlank()
                         || hotel.city() == null || hotel.city().isBlank()) {
@@ -29,8 +34,11 @@ final class HotelCatalog {
                 if (byId.putIfAbsent(hotel.id(), hotel) != null) {
                     throw new IllegalArgumentException("Duplicate catalog hotel ID: " + hotel.id());
                 }
+                byCity.computeIfAbsent(hotel.city(), city -> new ArrayList<>()).add(hotel.id());
             }
             entries = Map.copyOf(byId);
+            byCity.replaceAll((city, ids) -> List.copyOf(ids));
+            hotelIdsByCity = Collections.unmodifiableMap(byCity);
         }
     }
 
@@ -38,11 +46,8 @@ final class HotelCatalog {
         return entries.containsKey(hotelId);
     }
 
-    List<InventoryHotel> findByCity(String city) {
-        return entries.values().stream()
-                .filter(hotel -> hotel.city().equalsIgnoreCase(city))
-                .map(hotel -> new InventoryHotel(hotel.id(), hotel.name(), hotel.city()))
-                .toList();
+    List<String> findHotelIdsByCity(String city) {
+        return city == null ? List.of() : hotelIdsByCity.getOrDefault(city, List.of());
     }
 
     // Each projection omits absent values while retaining observed false and zero values.
@@ -62,5 +67,8 @@ final class HotelCatalog {
 
     record Entry(String id, String name, String city, BigDecimal nightlyPrice, BigDecimal guestRating,
                  Amenities amenities, Boolean freeCancellation) {
+        InventoryHotel inventoryHotel() {
+            return new InventoryHotel(id, name, city);
+        }
     }
 }

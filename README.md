@@ -52,7 +52,7 @@ Field and operator names are case-sensitive. Parking and breakfast indicate avai
 
 ## Fault scenario configuration
 
-Milestone 2.1 loads and validates [fault-scenarios.json](src/main/resources/fault-scenarios.json) once at startup and stores the configuration for lookup by scenario ID. Applying failures during search is part of a later milestone. The checked-in scenarios are fixtures for development and testing.
+Milestone 2.1 loads and validates [fault-scenarios.json](src/main/resources/fault-scenarios.json) once at startup and stores the configuration for lookup by scenario ID. The checked-in scenarios are fixtures for development and testing.
 
 The root object contains a `scenarios` array. Each scenario has a unique, nonblank string `id`, a nonblank string `description`, and an `attempts` object with exactly the keys `"1"` for the initial request and `"2"` for the optional retry. Each attempt holds an array of failure definitions. An empty array represents a healthy attempt. A service can appear at most once per attempt.
 
@@ -79,7 +79,7 @@ Startup fails for malformed JSON, duplicate JSON keys, unknown properties, unsup
 
 ## Fault evaluation
 
-Milestone 2.2 provides a standalone fault evaluator. The current search API runs healthy dependency calls. Applying fault decisions to services is planned for Milestone 2.3.
+Milestone 2.2 provides the fault evaluator. Milestone 2.3 applies its decisions inside the dependency services, and Milestone 2.4 will add HTTP experiment headers and degraded search responses.
 
 `ExperimentContext` is an immutable scenario ID and attempt for a single search execution. Pass the scenario ID and attempt text to `ExperimentContextResolver.resolve`. Supply both parameters with an exact, configured scenario ID and either `"1"` for the initial search or `"2"` for the optional retry. Blank values, unknown scenario IDs, and other attempt values raise `IllegalArgumentException`. Pass `null` for both parameters to resolve `NO_FAILURE` at attempt `1`. The planned HTTP headers are `X-Experiment-Scenario` and `X-Experiment-Attempt`.
 
@@ -95,10 +95,32 @@ With `RATINGS_PARTIAL_TEMPORARY` and `Set.of("boston-01", "boston-02", "boston-0
 | 1 | `PRICING` | Empty |
 | 2 | `RATINGS` | Empty |
 
+## Dependency execution
+
+Inventory, Pricing, Ratings, Amenities, and Cancellation each evaluate one fault decision per call using the same experiment context. Inventory uses its city-to-ID index to determine the candidates covered by the call. The other services accept the requested IDs directly. Each service retrieves its own projection for unaffected IDs only. Every attempt executes independently using the rules configured for that attempt.
+
+The internal `DependencyResult<T>` exposes the dependency `service`, the derived `status`, an immutable `availableData` map keyed by hotel ID, and an immutable `unavailableHotelIds` set. Available data retains observed `false` and `0` values. A naturally absent attribute is omitted from `availableData` and does not add an ID to `unavailableHotelIds`. Injected failures add only the affected requested IDs to that set.
+
+| Status | Meaning |
+| --- | --- |
+| `SUCCESS` | No requested ID was affected, including calls with no IDs or naturally absent values. |
+| `PARTIAL_FAILURE` | The call returned some data and a fault affected at least one requested ID. |
+| `FAILURE` | A fault affected at least one requested ID and the call returned no data. |
+
+These are internal Ratings outcomes for a call requesting `boston-01`, `boston-02`, and `boston-03`.
+
+| Scenario and attempt | Status | `availableData` | `unavailableHotelIds` |
+| --- | --- | --- | --- |
+| `RATINGS_TEMPORARY`, attempt `2` | `SUCCESS` | `boston-01` 4.1, `boston-02` 4.8, `boston-03` 3.5 | Empty |
+| `RATINGS_PARTIAL_TEMPORARY`, attempt `1` | `PARTIAL_FAILURE` | `boston-02` 4.8 | `boston-01`, `boston-03` |
+| `RATINGS_TEMPORARY`, attempt `1` | `FAILURE` | Empty | `boston-01`, `boston-02`, `boston-03` |
+
+The orchestrator retains the actual outcomes of calls it makes. The public search uses the `NO_FAILURE` context and the existing filter and response format. Fault-injected execution is available internally for tests.
+
 ## Architecture
 
 The five in-process service implementations own access to the checked-in [JSON catalog](src/main/resources/hotels.json). The shared orchestrator uses Inventory to select city candidates and fetches the remaining fields through the Pricing, Ratings, Amenities, and Cancellation interfaces. It joins the projections by hotel ID and filters the assembled results. The request parser validates the public DTOs and converts them to internal search criteria. The response builder maps internal hotels to public results and constructs the search envelope.
 
 The application-wide Jackson settings are unchanged. The search request uses a dedicated copy of the existing HTTP mapper that rejects unknown properties, numeric enum ordinals, and number or boolean coercion to strings. Its decimal and trailing-token handling come from the existing mapper. The response DTOs explicitly include empty arrays and null hotel attributes.
 
-The service interfaces provide substitution points for future deterministic failures. The planned response contracts use the same search orchestration and catalog. See [RESEARCH_SPEC.md](RESEARCH_SPEC.md) for the research objective and milestone boundaries.
+The planned response contracts use the same search orchestration and catalog. See [RESEARCH_SPEC.md](RESEARCH_SPEC.md) for the research objective and milestone boundaries.

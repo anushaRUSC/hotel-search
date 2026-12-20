@@ -26,7 +26,7 @@ The application uses Java 25, Spring Boot, Maven, JUnit 5, and Jackson. A versio
 | Amenities | Free Wi-Fi, parking, and breakfast availability |
 | Cancellation | Free cancellation availability |
 
-The service implementations share a catalog loaded from the JSON resource at application startup. Only those implementations access complete catalog records. Each service exposes its own projection. The orchestrator finds city candidates through Inventory, fetches the remaining projections by hotel ID through the four service interfaces, assembles search results, and applies the constraints. It returns a domain result to the API layer, which owns HTTP status codes and response serialization. The service interfaces provide a boundary where future fault injection can supply controlled dependency outcomes.
+The service implementations share a catalog loaded from the JSON resource at application startup. Only those implementations access complete catalog records. Each service exposes its own projection. The orchestrator finds city candidates through Inventory, fetches the remaining projections by hotel ID through the four service interfaces, assembles search results, and applies the constraints. It returns a domain result to the API layer, which owns HTTP status codes and response serialization.
 
 ## Milestone 1 API behavior
 
@@ -46,7 +46,7 @@ Milestone 1 covers dependency success, request validation, and ordinary search r
 
 ## Milestone 2 and later implementation requirements
 
-Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Applying configured failures during searches begins in Milestone 2.3. The Milestone 1 section documents the currently implemented search API.
+Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Milestone 2.3 applies configured failures internally in the dependency services and retains their outcomes in the orchestrator. Milestone 2.4 will bind experiment headers and construct degraded responses. The Milestone 1 section documents the current public search API.
 
 ### Failure simulation
 
@@ -59,6 +59,14 @@ Milestone 2.1 implements startup loading and validation of the fault scenario ca
 An immutable `ExperimentContext` identifies the scenario and attempt for one search execution. The transport-independent resolver accepts an exact, configured scenario ID and attempt text `"1"` or `"2"`. It resolves two absent parameters to `NO_FAILURE` on attempt `1` and rejects incomplete or invalid parameters.
 
 For each call, the fault injector looks up the validated scenario, finds the matching service rule for that attempt, and returns an immutable set of affected hotel IDs. A full scope returns the supplied hotel IDs, a selected scope returns their intersection with the configured IDs, and an absent rule or an empty hotel set yields an empty set. Recovery is determined entirely by the difference between the first and second attempt's rules. Evaluation uses only the call's hotel IDs and the validated configuration. Repeated, out-of-order, and concurrent calls with the same inputs produce the same decision. See the [README fault evaluation examples](README.md#fault-evaluation).
+
+### Dependency execution outcomes
+
+The orchestrator passes the same experiment context to each dependency it calls. Inventory resolves the requested candidate IDs through an immutable case-insensitive city index. Each service evaluates the shared fault injector once per call and retrieves only its own projection for unaffected IDs. The catalog and its attributes remain immutable across attempts.
+
+`FaultDecision` identifies planned unavailability for the IDs covered by one call. `DependencyResult<T>` records actual execution through an immutable map of available values and a disjoint set of IDs affected by the failure. The dependency status is `SUCCESS` when the affected set is empty, `PARTIAL_FAILURE` when data is returned alongside affected IDs, and `FAILURE` when a fault affects requested IDs and no data is returned. Natural absences are omitted from both collections. An empty request succeeds.
+
+The orchestrator retains Inventory's outcome and any attribute outcomes it actually executes. If Inventory produces no available candidates, the downstream attribute calls are skipped. The current public path uses the no-failure context and the Milestone 1 filtering rules. See the [README dependency outcome examples](README.md#dependency-execution) for observed values across attempts.
 
 ### Ground-truth isolation
 

@@ -1,7 +1,9 @@
 package com.example.hotelsearch.api;
 
+import com.example.hotelsearch.fault.DependencyService;
 import com.example.hotelsearch.search.SearchOrchestrator;
 import com.example.hotelsearch.service.AmenitiesService.Amenities;
+import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -13,8 +15,8 @@ import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,11 +35,13 @@ class HotelSearchMissingAttributesHttpTest {
 
     static SearchOrchestrator searchOrchestrator() {
         return new SearchOrchestrator(
-                city -> List.of(new InventoryHotel("test-01", "Fixture Hotel", city)),
-                ids -> Map.of("test-01", BigDecimal.ZERO),
-                ids -> Map.of(),
-                ids -> Map.of("test-01", new Amenities(null, false, null)),
-                ids -> Map.of());
+                (city, context) -> new DependencyResult<>(DependencyService.INVENTORY,
+                        Map.of("test-01", new InventoryHotel("test-01", "Fixture Hotel", city)), Set.of()),
+                (ids, context) -> new DependencyResult<>(DependencyService.PRICING, Map.of("test-01", BigDecimal.ZERO), Set.of()),
+                (ids, context) -> new DependencyResult<>(DependencyService.RATINGS, Map.of(), Set.of()),
+                (ids, context) -> new DependencyResult<>(DependencyService.AMENITIES,
+                        Map.of("test-01", new Amenities(null, false, null)), Set.of()),
+                (ids, context) -> new DependencyResult<>(DependencyService.CANCELLATION, Map.of(), Set.of()));
     }
 
     @Test

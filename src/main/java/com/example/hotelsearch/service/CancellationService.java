@@ -1,8 +1,9 @@
 package com.example.hotelsearch.service;
 
+import com.example.hotelsearch.fault.ExperimentContext;
+
 import java.util.List;
-import java.util.Map;
 
 public interface CancellationService {
-    Map<String, Boolean> findFreeCancellation(List<String> hotelIds);
+    DependencyResult<Boolean> findFreeCancellation(List<String> hotelIds, ExperimentContext context);
 }

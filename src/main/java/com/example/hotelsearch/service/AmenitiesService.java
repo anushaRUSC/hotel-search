@@ -1,10 +1,11 @@
 package com.example.hotelsearch.service;
 
+import com.example.hotelsearch.fault.ExperimentContext;
+
 import java.util.List;
-import java.util.Map;
 
 public interface AmenitiesService {
-    Map<String, Amenities> findAmenities(List<String> hotelIds);
+    DependencyResult<Amenities> findAmenities(List<String> hotelIds, ExperimentContext context);
 
     record Amenities(Boolean freeWifi, Boolean parking, Boolean breakfast) {
     }

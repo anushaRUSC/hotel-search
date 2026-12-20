@@ -8,7 +8,6 @@ import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.SearchCriteria;
 import com.fasterxml.jackson.databind.JsonNode;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,16 +55,10 @@ final class SearchRequestParser {
                 if (!value.isNumber()) {
                     throw new IllegalArgumentException("value must be a JSON number");
                 }
-                BigDecimal number = value.decimalValue();
-                if (number.signum() < 0 || (field == ConstraintField.GUEST_RATING
-                        && number.compareTo(BigDecimal.valueOf(5)) > 0)) {
-                    throw new IllegalArgumentException(field == ConstraintField.GUEST_RATING
-                            ? "guestRating must be between 0 and 5" : "nightlyPrice must be nonnegative");
-                }
-                yield new NumericValue(number);
+                yield new NumericValue(value.decimalValue());
             }
             case FREE_WIFI, PARKING, BREAKFAST, FREE_CANCELLATION -> {
-                if (operator != ComparisonOperator.EQ || !value.isBoolean()) {
+                if (!value.isBoolean()) {
                     throw new IllegalArgumentException(field.apiName() + " requires EQ and a JSON boolean value");
                 }
                 yield new BooleanValue(value.booleanValue());

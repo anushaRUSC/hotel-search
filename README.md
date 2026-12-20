@@ -164,6 +164,20 @@ curl --json "$selected_body" -H 'X-Experiment-Scenario: RATINGS_PARTIAL_TEMPORAR
 
 The selected scenario, attempt, and actual dependency outcomes are recorded in server logs. The public response contains only the search envelope and generic warning.
 
+## Constraint verification
+
+Milestone 3.1 adds `ConstraintVerificationEngine.verify(Hotel, List<Constraint>)`. This standalone Java component evaluates each constraint against the supplied hotel. It returns the hotel ID and an immutable list of the original constraints paired with their verification states, in request order. Repeated constraints each receive an entry, and a violation leaves the remaining checks to run. Milestone 3.2 will integrate the engine into search filtering.
+
+For an aggregated `boston-01` with a nightly price of `119`, a `null` guest rating, and free Wi-Fi, the engine returns these states.
+
+| Constraint | State |
+| --- | --- |
+| `nightlyPrice LT 200` | `SATISFIED` |
+| `guestRating GTE 4` | `UNVERIFIED` |
+| `freeWifi EQ true` | `SATISFIED` |
+
+An available value that fails a constraint yields `VIOLATED`. Numeric zero and Boolean false participate in the same comparisons as other available values. The research compares explicit verification states with conventional error responses and enhanced prompting under a shared recovery budget. Composite constraints and the mandatory nightly fee use case are deferred. See the [research specification](RESEARCH_SPEC.md#research-objective).
+
 ## Architecture
 
 The five in-process service implementations own access to the checked-in [JSON catalog](src/main/resources/hotels.json). The shared orchestrator uses Inventory to select city candidates and fetches the remaining fields through the Pricing, Ratings, Amenities, and Cancellation interfaces. It joins the projections by hotel ID and filters the assembled results. The request parser validates the public DTOs and converts them to internal search criteria. The response builder maps internal hotels to public results and constructs the search envelope.

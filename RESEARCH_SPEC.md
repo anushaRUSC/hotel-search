@@ -2,7 +2,9 @@
 
 ## Research objective
 
-This independent empirical software engineering study asks whether reporting explicit constraint-verification states in API responses improves the reliability of LLM agents during partial backend failures. The simulator provides a controlled, reproducible hotel-search environment for comparing response contracts.
+This independent empirical software engineering study asks whether explicit constraint-verification states in API responses improve LLM agent reliability during partial backend failures, compared with conventional error responses and an enhanced-prompting baseline. All comparison conditions use the same bounded recovery budget. The simulator provides a controlled, reproducible hotel-search environment for these comparisons.
+
+The study uses individual constraints on the six existing hotel attributes. Composite constraints and the mandatory nightly fee use case are deferred.
 
 ## Planned experimental contracts
 
@@ -87,7 +89,14 @@ The orchestrator retains Inventory's outcome and any attribute outcomes it actua
 - Return an internal search result containing the filtered candidates and all actual dependency outcomes, even when filtering removes every candidate or a failed dependency is unrelated to the constraints. A complete Inventory failure is critical. When Inventory returns no available candidates, the attribute services have no outcomes because their calls are skipped.
 - The API derives execution status from actual outcomes. It returns HTTP 200 with `SUCCESS` when there are no observed dependency failures, `PARTIAL_SUCCESS` when candidate processing can proceed despite an observed failure, or `FAILURE` when a critical failure prevents candidate discovery. An empty hotel list can occur with any status. Degraded responses contain one generic `DEPENDENCY_FAILURE` warning and encode unavailable values as JSON `null`.
 - Server logs record the scenario ID, attempt, overall status, invoked dependency outcomes, and affected hotel IDs. The logs exclude hotel attribute values, and operational diagnostics stay separate from the agent-visible response.
-- The planned experimental contracts use `SATISFIED` when evidence confirms a constraint, `VIOLATED` when it contradicts it, and `UNVERIFIED` when the evidence cannot establish either outcome.
+
+### Milestone 3.1 constraint verification
+
+The standalone engine evaluates one aggregated hotel against its requested constraints using only the supplied attributes. It returns one immutable result per constraint in request order, including repeated and contradictory constraints. Each entry retains the original constraint definition. An empty request constraint list yields an empty verification list.
+
+The engine returns `SATISFIED` when an available value meets a constraint, `VIOLATED` when an available value fails it, and `UNVERIFIED` when the corresponding attribute is `null`. It uses the existing decimal and Boolean comparisons and treats `0` and `false` as observed values. Invalid constraint definitions are rejected during construction. Each evaluation is independent, including evaluations that follow a violation.
+
+Milestone 3.2 will integrate the engine into search filtering. The experimental API contracts will expose verification metadata in a later milestone.
 
 ### Experimental fairness and isolation
 

@@ -103,12 +103,54 @@ class SearchOrchestratorTest {
                 (ids, actualContext) -> fail("unexpected amenities call"),
                 (ids, actualContext) -> fail("unexpected cancellation call"));
 
-        var outcomes = orchestrator.executeDependencies("Austin", context);
+        var result = orchestrator.executeSearch(new SearchCriteria("Austin", List.of()), context);
+        var outcomes = result.dependencyOutcomes();
         assertSame(failure, outcomes.inventory());
         assertEquals(DependencyStatus.FAILURE, outcomes.inventory().status());
         assertTrue(outcomes.candidates().isEmpty());
         assertTrue(outcomes.attributes().isEmpty());
+        assertTrue(result.candidates().isEmpty());
+        assertTrue(result.hasCriticalFailure());
         assertThrows(IllegalStateException.class, () -> orchestrator.search(new SearchCriteria("Austin", List.of())));
+    }
+
+    @Test
+    void defersOnlyActualPerHotelFailuresWhilePreservingObservedZeroAndFalse() {
+        var context = new ExperimentContext("PRICING_PARTIAL", 1);
+        var inventory = new DependencyResult<>(DependencyService.INVENTORY, Map.of(
+                "a", new InventoryHotel("a", "Alpha", "Austin"),
+                "b", new InventoryHotel("b", "Beta", "Austin"),
+                "c", new InventoryHotel("c", "Gamma", "Austin")), Set.of());
+        var pricing = new DependencyResult<>(DependencyService.PRICING, Map.of("a", BigDecimal.ZERO), Set.of("b"));
+        var withoutWifi = new Amenities(false, null, null);
+        var orchestrator = new SearchOrchestrator((city, actualContext) -> {
+            assertSame(context, actualContext);
+            return inventory;
+        }, (ids, actualContext) -> {
+            assertSame(context, actualContext);
+            return pricing;
+        }, (ids, actualContext) -> {
+            assertSame(context, actualContext);
+            return new DependencyResult<>(DependencyService.RATINGS, Map.of(), Set.of());
+        }, (ids, actualContext) -> {
+            assertSame(context, actualContext);
+            return new DependencyResult<>(DependencyService.AMENITIES,
+                    Map.of("a", withoutWifi, "b", withoutWifi, "c", withoutWifi), Set.of());
+        }, (ids, actualContext) -> {
+            assertSame(context, actualContext);
+            return new DependencyResult<>(DependencyService.CANCELLATION, Map.of(), Set.of());
+        });
+        var zero = numeric(ConstraintField.NIGHTLY_PRICE, ComparisonOperator.EQ, "0.00");
+        var noWifi = new Constraint(ConstraintField.FREE_WIFI, ComparisonOperator.EQ, new BooleanValue(false));
+
+        var result = orchestrator.executeSearch(new SearchCriteria("Austin", List.of(zero, noWifi)), context);
+
+        assertEquals(List.of("a", "b"), result.candidates().stream().map(Hotel::id).toList());
+        assertEquals(BigDecimal.ZERO, result.candidates().getFirst().nightlyPrice());
+        assertFalse(result.candidates().getFirst().freeWifi());
+        assertNull(result.candidates().getLast().nightlyPrice());
+        assertFalse(result.candidates().getLast().freeWifi());
+        assertSame(pricing, result.dependencyOutcomes().attributes().orElseThrow().pricing());
     }
 
     private static Constraint numeric(ConstraintField field, ComparisonOperator operator, String value) {

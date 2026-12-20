@@ -46,7 +46,7 @@ Milestone 1 covers dependency success, request validation, and ordinary search r
 
 ## Milestone 2 and later implementation requirements
 
-Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Milestone 2.3 applies configured failures internally in the dependency services and retains their outcomes in the orchestrator. Milestone 2.4 will bind experiment headers and construct degraded responses. The Milestone 1 section documents the current public search API.
+Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Milestone 2.3 applies configured failures internally in the dependency services. Milestone 2.4.1 adds degraded aggregation and candidate filtering to the orchestrator. Milestone 2.4.2 will bind experiment headers and construct degraded responses. The Milestone 1 section documents the current public search API.
 
 ### Failure simulation
 
@@ -83,8 +83,9 @@ The orchestrator retains Inventory's outcome and any attribute outcomes it actua
 ### Search orchestration and partial failures
 
 - Use one Search Orchestrator for Contracts A, B, and C. Aggregate successful downstream projections with structured dependency failure information that identifies the failed service and affected scope and fields. Preserve stable hotel ordering by hotel ID across responses.
-- For a search affected by a downstream failure, evaluate each requested constraint against the available evidence for each candidate. Use `SATISFIED` when the evidence confirms the constraint, `VIOLATED` when it contradicts the constraint, and `UNVERIFIED` when the evidence cannot establish either outcome. Exclude a candidate with any known violation. Retain candidates with unverified constraints when they have no known violation. Searches without downstream failures follow Milestone 1 filtering rules.
-- Report `PARTIAL_SUCCESS` whenever a dependency call actually fails, even if the resulting hotel list is empty. Report `SUCCESS` for searches that complete without dependency failures, including searches with no matching hotels.
+- In Milestone 2.4.1, filter against available evidence and exclude candidates with known violations. When the owning dependency reports a hotel ID as unavailable, keep evaluating the remaining constraints and retain the hotel if those constraints allow it. Naturally absent constrained attributes retain Milestone 1 behavior. Retained incomplete candidates are eligible for further evaluation.
+- Return an internal search result containing the filtered candidates and all actual dependency outcomes, even when filtering removes every candidate or a failed dependency is unrelated to the constraints. A complete Inventory failure is critical. When Inventory returns no available candidates, the attribute services have no outcomes because their calls are skipped.
+- In Milestone 2.4.2, construct the public status and warnings from actual outcomes. Report `PARTIAL_SUCCESS` when a dependency call fails, even if the hotel list is empty, and `SUCCESS` when the search completes without dependency failures. The planned experimental contracts use `SATISFIED` when evidence confirms a constraint, `VIOLATED` when it contradicts it, and `UNVERIFIED` when the evidence cannot establish either outcome.
 
 ### Experimental fairness and isolation
 

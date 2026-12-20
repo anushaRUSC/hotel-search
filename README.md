@@ -79,7 +79,7 @@ Startup fails for malformed JSON, duplicate JSON keys, unknown properties, unsup
 
 ## Fault evaluation
 
-Milestone 2.2 provides the fault evaluator. Milestone 2.3 applies its decisions inside the dependency services, and Milestone 2.4 will add HTTP experiment headers and degraded search responses.
+Milestone 2.2 provides the fault evaluator. Milestone 2.3 applies its decisions inside the dependency services.
 
 `ExperimentContext` is an immutable scenario ID and attempt for a single search execution. Pass the scenario ID and attempt text to `ExperimentContextResolver.resolve`. Supply both parameters with an exact, configured scenario ID and either `"1"` for the initial search or `"2"` for the optional retry. Blank values, unknown scenario IDs, and other attempt values raise `IllegalArgumentException`. Pass `null` for both parameters to resolve `NO_FAILURE` at attempt `1`. The planned HTTP headers are `X-Experiment-Scenario` and `X-Experiment-Attempt`.
 
@@ -115,7 +115,15 @@ These are internal Ratings outcomes for a call requesting `boston-01`, `boston-0
 | `RATINGS_PARTIAL_TEMPORARY`, attempt `1` | `PARTIAL_FAILURE` | `boston-02` 4.8 | `boston-01`, `boston-03` |
 | `RATINGS_TEMPORARY`, attempt `1` | `FAILURE` | Empty | `boston-01`, `boston-02`, `boston-03` |
 
-The orchestrator retains the actual outcomes of calls it makes. The public search uses the `NO_FAILURE` context and the existing filter and response format. Fault-injected execution is available internally for tests.
+## Degraded search orchestration
+
+Milestone 2.4.1 adds an internal search with an explicit `ExperimentContext` and an immutable `SearchExecutionResult`. The result contains the filtered candidates in hotel ID order and the original outcomes for every dependency that ran, including failures unrelated to the constraints or affecting hotels that were filtered out.
+
+The orchestrator assembles candidates from the available projections. Unavailable values are `null`, while observed zero and false values are preserved. A constraint with data unavailable from its owning dependency leaves the hotel eligible, subject to all remaining constraints. A known violation excludes the hotel. A naturally missing constrained value still excludes it under the ordinary search rules.
+
+For a Boston search with `nightlyPrice < 200` and `guestRating >= 4`, `RATINGS_TEMPORARY` on attempt 1 keeps `boston-03` as a candidate with price 165 and a null rating. When Ratings recovers on attempt 2, its observed rating of 3.5 excludes it. With the same failure, `boston-05` is excluded on both attempts because its observed price is 211.
+
+A complete Inventory failure is critical because there are no known candidates. Its outcome is retained, and the attribute services are skipped. The public search continues to use `NO_FAILURE`. Milestone 2.4.2 will handle HTTP experiment headers and degraded responses.
 
 ## Architecture
 

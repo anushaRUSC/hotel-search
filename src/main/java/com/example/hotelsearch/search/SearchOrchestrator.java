@@ -1,6 +1,7 @@
 package com.example.hotelsearch.search;
 
 import com.example.hotelsearch.fault.ExperimentContext;
+import com.example.hotelsearch.model.ConstraintField;
 import com.example.hotelsearch.model.Hotel;
 import com.example.hotelsearch.model.SearchCriteria;
 import com.example.hotelsearch.service.AmenitiesService;
@@ -38,12 +39,17 @@ public class SearchOrchestrator {
     }
 
     public List<Hotel> search(SearchCriteria criteria) {
-        var outcomes = executeDependencies(criteria.city(), ExperimentContext.NO_FAILURE);
-        if (outcomes.hasFailures()) {
+        var result = executeSearch(criteria, ExperimentContext.NO_FAILURE);
+        if (result.dependencyOutcomes().hasFailures()) {
             throw new IllegalStateException("normal search encountered a dependency failure");
         }
+        return result.candidates();
+    }
+
+    SearchExecutionResult executeSearch(SearchCriteria criteria, ExperimentContext context) {
+        var outcomes = executeDependencies(criteria.city(), context);
         if (outcomes.attributes().isEmpty()) {
-            return List.of();
+            return new SearchExecutionResult(List.of(), outcomes);
         }
         var attributes = outcomes.attributes().orElseThrow();
         var prices = attributes.pricing().availableData();
@@ -51,15 +57,18 @@ public class SearchOrchestrator {
         var hotelAmenities = attributes.amenities().availableData();
         var cancellationOptions = attributes.cancellation().availableData();
 
-        return outcomes.candidates().stream()
+        var candidates = outcomes.candidates().stream()
                 .map(candidate -> {
                     String id = candidate.id();
                     var features = hotelAmenities.getOrDefault(id, MISSING_AMENITIES);
                     return new Hotel(id, candidate.name(), candidate.city(), prices.get(id), guestRatings.get(id),
                             features.freeWifi(), features.parking(), features.breakfast(), cancellationOptions.get(id));
                 })
-                .filter(hotel -> criteria.constraints().stream().allMatch(constraint -> constraint.matches(hotel)))
+                .filter(hotel -> criteria.constraints().stream()
+                        .noneMatch(constraint -> !constraint.matches(hotel)
+                                && !attributes.isUnavailable(constraint.field(), hotel.id())))
                 .toList();
+        return new SearchExecutionResult(candidates, outcomes);
     }
 
     DependencyOutcomes executeDependencies(String city, ExperimentContext context) {
@@ -79,6 +88,10 @@ public class SearchOrchestrator {
 
     record DependencyOutcomes(DependencyResult<InventoryHotel> inventory, List<InventoryHotel> candidates,
                               Optional<AttributeOutcomes> attributes) {
+        DependencyOutcomes {
+            candidates = List.copyOf(candidates);
+        }
+
         boolean hasFailures() {
             return inventory.status() != DependencyStatus.SUCCESS || attributes.stream().anyMatch(AttributeOutcomes::hasFailures);
         }
@@ -86,6 +99,16 @@ public class SearchOrchestrator {
 
     record AttributeOutcomes(DependencyResult<BigDecimal> pricing, DependencyResult<BigDecimal> ratings,
                              DependencyResult<Amenities> amenities, DependencyResult<Boolean> cancellation) {
+        boolean isUnavailable(ConstraintField field, String hotelId) {
+            DependencyResult<?> outcome = switch (field) {
+                case NIGHTLY_PRICE -> pricing;
+                case GUEST_RATING -> ratings;
+                case FREE_WIFI, PARKING, BREAKFAST -> amenities;
+                case FREE_CANCELLATION -> cancellation;
+            };
+            return outcome.unavailableHotelIds().contains(hotelId);
+        }
+
         boolean hasFailures() {
             return Stream.of(pricing, ratings, amenities, cancellation)
                     .anyMatch(result -> result.status() != DependencyStatus.SUCCESS);

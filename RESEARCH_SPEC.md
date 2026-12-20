@@ -46,13 +46,19 @@ Milestone 1 covers dependency success, request validation, and ordinary search r
 
 ## Milestone 2 and later implementation requirements
 
-Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Applying configured failures during searches and comparing experimental contracts are later milestones. The Milestone 1 section documents the currently implemented search API.
+Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Applying configured failures during searches begins in Milestone 2.3. The Milestone 1 section documents the currently implemented search API.
 
 ### Failure simulation
 
 - Store predefined scenarios in a version-controlled `fault-scenarios.json` file. Load and validate the file at application startup and fail startup on invalid or ambiguous configurations. Require a nonblank, unique ID for each scenario. Validate service names against the service table above, failure scopes, affected hotel IDs against the catalog, and attempt numbers against the two-attempt protocol below. Allow at most one failure definition for each service per attempt. The checked-in scenarios are development and test fixtures. See the [README configuration guide](README.md#fault-scenario-configuration) for the schema.
 - Support complete failures of a dependency call, partial failures for a nonempty set of specified hotel IDs, and simultaneous failures of multiple dependencies. A complete failure applies to the entire call. A partial failure applies to the configured hotels covered by the call, with the other hotels processed normally.
 - Use the same generic dependency failure type for timeouts, connection failures, and service unavailability. Model failures as logical service outcomes with no artificial network delays.
+
+### Deterministic fault evaluation
+
+An immutable `ExperimentContext` identifies the scenario and attempt for one search execution. The transport-independent resolver accepts an exact, configured scenario ID and attempt text `"1"` or `"2"`. It resolves two absent parameters to `NO_FAILURE` on attempt `1` and rejects incomplete or invalid parameters.
+
+For each call, the fault injector looks up the validated scenario, finds the matching service rule for that attempt, and returns an immutable set of affected hotel IDs. A full scope returns the supplied hotel IDs, a selected scope returns their intersection with the configured IDs, and an absent rule or an empty hotel set yields an empty set. Recovery is determined entirely by the difference between the first and second attempt's rules. Evaluation uses only the call's hotel IDs and the validated configuration. Repeated, out-of-order, and concurrent calls with the same inputs produce the same decision. See the [README fault evaluation examples](README.md#fault-evaluation).
 
 ### Ground-truth isolation
 
@@ -63,7 +69,7 @@ Milestone 2.1 implements startup loading and validation of the fault scenario ca
 ### Bounded agent recovery
 
 - Each experimental run allows at most two search API invocations. Attempt `1` is the initial request. Attempt `2` is an optional retry with the original search request and constraints in the same order.
-- The experiment runner selects the scenario and assigns the attempt number. It sends `X-Failure-Scenario-Id` and `X-Search-Attempt` as internal headers. The backend evaluates each request independently of any previous request. It makes no automatic retries of failed downstream calls.
+- The experiment runner will select the scenario and assign the attempt number through the planned internal headers `X-Experiment-Scenario` and `X-Experiment-Attempt`. The backend evaluates each request independently of any previous request. It makes no automatic retries of failed downstream calls.
 - Requests with neither simulation header follow normal search behavior. If either header is present, reject the request unless both headers are supplied with a configured scenario ID and an attempt of `1` or `2`.
 
 ### Search orchestration and partial failures

@@ -1,0 +1,30 @@
+package com.example.hotelsearch.fault;
+
+import org.springframework.stereotype.Component;
+
+@Component
+public final class ExperimentContextResolver {
+    private final FaultScenarioRepository scenarios;
+
+    public ExperimentContextResolver(FaultScenarioRepository scenarios) {
+        this.scenarios = scenarios;
+    }
+
+    public ExperimentContext resolve(String scenarioId, String attempt) {
+        if (scenarioId == null && attempt == null) {
+            scenarioId = "NO_FAILURE";
+            attempt = "1";
+        }
+        if (scenarioId == null || attempt == null) {
+            throw new IllegalArgumentException("experiment scenario ID and attempt must be supplied together");
+        }
+        int attemptNumber = switch (attempt) {
+            case "1" -> 1;
+            case "2" -> 2;
+            default -> throw new IllegalArgumentException("experiment attempt must be 1 or 2");
+        };
+        var context = new ExperimentContext(scenarioId, attemptNumber);
+        scenarios.requireById(context.scenarioId());
+        return context;
+    }
+}

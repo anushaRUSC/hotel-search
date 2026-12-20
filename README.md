@@ -77,6 +77,24 @@ To add a scenario, append an object like this to the `scenarios` array, then reb
 
 Startup fails for malformed JSON, duplicate JSON keys, unknown properties, unsupported services or scopes, missing or invalid values, and unknown or duplicate hotel IDs. A property that must be omitted also fails validation if supplied as `null`.
 
+## Fault evaluation
+
+Milestone 2.2 provides a standalone fault evaluator. The current search API runs healthy dependency calls. Applying fault decisions to services is planned for Milestone 2.3.
+
+`ExperimentContext` is an immutable scenario ID and attempt for a single search execution. Pass the scenario ID and attempt text to `ExperimentContextResolver.resolve`. Supply both parameters with an exact, configured scenario ID and either `"1"` for the initial search or `"2"` for the optional retry. Blank values, unknown scenario IDs, and other attempt values raise `IllegalArgumentException`. Pass `null` for both parameters to resolve `NO_FAILURE` at attempt `1`. The planned HTTP headers are `X-Experiment-Scenario` and `X-Experiment-Attempt`.
+
+`FaultInjector.evaluate` takes a context, a `DependencyService`, and the set of hotel IDs supplied to that dependency call. It looks up the rule for the context's scenario, attempt, and service. `ALL_HOTELS` affects every supplied ID. `SELECTED_HOTELS` affects only the IDs present in both the supplied and configured sets. A call with no matching rule or no hotel IDs produces an empty decision. The `FaultDecision` holds an immutable set of affected IDs. Set iteration order has no semantic meaning.
+
+Recovery follows from the rules for each attempt. Each evaluation reads immutable scenario data and uses only the current call's inputs. Repeating or reordering calls, including concurrent calls, produces the same decisions for the same inputs.
+
+With `RATINGS_PARTIAL_TEMPORARY` and `Set.of("boston-01", "boston-02", "boston-03")`, the decision depends on the attempt and dependency.
+
+| Attempt | Dependency | Affected hotel IDs |
+| --- | --- | --- |
+| 1 | `RATINGS` | `boston-01`, `boston-03` |
+| 1 | `PRICING` | Empty |
+| 2 | `RATINGS` | Empty |
+
 ## Architecture
 
 The five in-process service implementations own access to the checked-in [JSON catalog](src/main/resources/hotels.json). The shared orchestrator uses Inventory to select city candidates and fetches the remaining fields through the Pricing, Ratings, Amenities, and Cancellation interfaces. It joins the projections by hotel ID and filters the assembled results. The request parser validates the public DTOs and converts them to internal search criteria. The response builder maps internal hotels to public results and constructs the search envelope.

@@ -47,6 +47,10 @@ public final class FaultScenarioRepository {
         return Optional.ofNullable(scenarios.get(id));
     }
 
+    FaultScenario requireById(String id) {
+        return findById(id).orElseThrow(() -> new IllegalArgumentException("unknown experiment scenario ID '" + id + "'"));
+    }
+
     private static Map<String, FaultScenario> indexScenarios(FaultScenarioConfiguration configuration,
                                                              Predicate<String> hotelIdExists) {
         if (configuration == null || configuration.scenarios() == null) {

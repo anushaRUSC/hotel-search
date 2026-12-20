@@ -1,0 +1,652 @@
+[
+  {
+    "id": "austin-01",
+    "name": "Pecan Switch House",
+    "city": "Austin",
+    "nightlyPrice": 112,
+    "guestRating": 3.8,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "austin-02",
+    "name": "Pecan Switch Inn",
+    "city": "Austin",
+    "nightlyPrice": 135.5,
+    "guestRating": 4.5,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "austin-03",
+    "name": "Pecan Switch Lodge",
+    "city": "Austin",
+    "nightlyPrice": 158,
+    "guestRating": 3.2,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "austin-04",
+    "name": "Pecan Switch Court",
+    "city": "Austin",
+    "nightlyPrice": 181.5,
+    "guestRating": 3.9,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "austin-05",
+    "name": "Pecan Switch Suites",
+    "city": "Austin",
+    "nightlyPrice": 204,
+    "guestRating": 4.6,
+    "amenities": {
+      "freeWifi": false,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "austin-06",
+    "name": "Pecan Switch Retreat",
+    "city": "Austin",
+    "nightlyPrice": 227.5,
+    "guestRating": 3.3,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "austin-07",
+    "name": "Pecan Switch Hotel",
+    "city": "Austin",
+    "nightlyPrice": 250,
+    "guestRating": 4.0,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "austin-08",
+    "name": "Pecan Switch Landing",
+    "city": "Austin",
+    "nightlyPrice": 105.5,
+    "guestRating": 4.7,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "austin-09",
+    "name": "Pecan Switch Manor",
+    "city": "Austin",
+    "nightlyPrice": 128,
+    "guestRating": 3.4,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "austin-10",
+    "name": "Pecan Switch Guesthouse",
+    "city": "Austin",
+    "nightlyPrice": 151.5,
+    "guestRating": 4.1,
+    "amenities": {
+      "freeWifi": false,
+      "parking": false,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "boston-01",
+    "name": "Lantern Quay Inn",
+    "city": "Boston",
+    "nightlyPrice": 119,
+    "guestRating": 4.1,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "boston-02",
+    "name": "Lantern Quay House",
+    "city": "Boston",
+    "nightlyPrice": 142.5,
+    "guestRating": 4.8,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "boston-03",
+    "name": "Lantern Quay Court",
+    "city": "Boston",
+    "nightlyPrice": 165,
+    "guestRating": 3.5,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "boston-04",
+    "name": "Lantern Quay Lodge",
+    "city": "Boston",
+    "nightlyPrice": 188.5,
+    "guestRating": 4.2,
+    "amenities": {
+      "freeWifi": false,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "boston-05",
+    "name": "Lantern Quay Landing",
+    "city": "Boston",
+    "nightlyPrice": 211,
+    "guestRating": 4.9,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "boston-06",
+    "name": "Lantern Quay Hotel",
+    "city": "Boston",
+    "nightlyPrice": 234.5,
+    "guestRating": 3.6,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "boston-07",
+    "name": "Lantern Quay Manor",
+    "city": "Boston",
+    "nightlyPrice": 89,
+    "guestRating": 4.3,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "boston-08",
+    "name": "Lantern Quay Suites",
+    "city": "Boston",
+    "nightlyPrice": 112.5,
+    "guestRating": 5.0,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "boston-09",
+    "name": "Lantern Quay Retreat",
+    "city": "Boston",
+    "nightlyPrice": 135,
+    "guestRating": 3.7,
+    "amenities": {
+      "freeWifi": false,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "boston-10",
+    "name": "Lantern Quay Guesthouse",
+    "city": "Boston",
+    "nightlyPrice": 158.5,
+    "guestRating": 4.4,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "chicago-01",
+    "name": "Copper Rail Lodge",
+    "city": "Chicago",
+    "nightlyPrice": 126,
+    "guestRating": 4.4,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "chicago-02",
+    "name": "Copper Rail House",
+    "city": "Chicago",
+    "nightlyPrice": 149.5,
+    "guestRating": 3.1,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "chicago-03",
+    "name": "Copper Rail Court",
+    "city": "Chicago",
+    "nightlyPrice": 172,
+    "guestRating": 3.8,
+    "amenities": {
+      "freeWifi": false,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "chicago-04",
+    "name": "Copper Rail Inn",
+    "city": "Chicago",
+    "nightlyPrice": 195.5,
+    "guestRating": 4.5,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "chicago-05",
+    "name": "Copper Rail Hotel",
+    "city": "Chicago",
+    "nightlyPrice": 218,
+    "guestRating": 3.2,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "chicago-06",
+    "name": "Copper Rail Suites",
+    "city": "Chicago",
+    "nightlyPrice": 241.5,
+    "guestRating": 3.9,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "chicago-07",
+    "name": "Copper Rail Manor",
+    "city": "Chicago",
+    "nightlyPrice": 96,
+    "guestRating": 4.6,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "chicago-08",
+    "name": "Copper Rail Landing",
+    "city": "Chicago",
+    "nightlyPrice": 119.5,
+    "guestRating": 3.3,
+    "amenities": {
+      "freeWifi": false,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "chicago-09",
+    "name": "Copper Rail Retreat",
+    "city": "Chicago",
+    "nightlyPrice": 142,
+    "guestRating": 4.0,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "chicago-10",
+    "name": "Copper Rail Guesthouse",
+    "city": "Chicago",
+    "nightlyPrice": 165.5,
+    "guestRating": 4.7,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "denver-01",
+    "name": "Juniper Spur Inn",
+    "city": "Denver",
+    "nightlyPrice": 133,
+    "guestRating": 4.7,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "denver-02",
+    "name": "Juniper Spur Court",
+    "city": "Denver",
+    "nightlyPrice": 156.5,
+    "guestRating": 3.4,
+    "amenities": {
+      "freeWifi": false,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "denver-03",
+    "name": "Juniper Spur Lodge",
+    "city": "Denver",
+    "nightlyPrice": 179,
+    "guestRating": 4.1,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "denver-04",
+    "name": "Juniper Spur House",
+    "city": "Denver",
+    "nightlyPrice": 202.5,
+    "guestRating": 4.8,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "denver-05",
+    "name": "Juniper Spur Retreat",
+    "city": "Denver",
+    "nightlyPrice": 225,
+    "guestRating": 3.5,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "denver-06",
+    "name": "Juniper Spur Manor",
+    "city": "Denver",
+    "nightlyPrice": 248.5,
+    "guestRating": 4.2,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "denver-07",
+    "name": "Juniper Spur Landing",
+    "city": "Denver",
+    "nightlyPrice": 103,
+    "guestRating": 4.9,
+    "amenities": {
+      "freeWifi": false,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "denver-08",
+    "name": "Juniper Spur Suites",
+    "city": "Denver",
+    "nightlyPrice": 126.5,
+    "guestRating": 3.6,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "denver-09",
+    "name": "Juniper Spur Hotel",
+    "city": "Denver",
+    "nightlyPrice": 149,
+    "guestRating": 4.3,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "denver-10",
+    "name": "Juniper Spur Guesthouse",
+    "city": "Denver",
+    "nightlyPrice": 172.5,
+    "guestRating": 5.0,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "seattle-01",
+    "name": "Rainfern House",
+    "city": "Seattle",
+    "nightlyPrice": 140,
+    "guestRating": 5.0,
+    "amenities": {
+      "freeWifi": false,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "seattle-02",
+    "name": "Rainfern Inn",
+    "city": "Seattle",
+    "nightlyPrice": 163.5,
+    "guestRating": 3.7,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "seattle-03",
+    "name": "Rainfern Hotel",
+    "city": "Seattle",
+    "nightlyPrice": 186,
+    "guestRating": 4.4,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "seattle-04",
+    "name": "Rainfern Court",
+    "city": "Seattle",
+    "nightlyPrice": 209.5,
+    "guestRating": 3.1,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "seattle-05",
+    "name": "Rainfern Suites",
+    "city": "Seattle",
+    "nightlyPrice": 232,
+    "guestRating": 3.8,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "seattle-06",
+    "name": "Rainfern Lodge",
+    "city": "Seattle",
+    "nightlyPrice": 255.5,
+    "guestRating": 4.5,
+    "amenities": {
+      "freeWifi": false,
+      "parking": false,
+      "breakfast": true
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "seattle-07",
+    "name": "Rainfern Retreat",
+    "city": "Seattle",
+    "nightlyPrice": 110,
+    "guestRating": 3.2,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  },
+  {
+    "id": "seattle-08",
+    "name": "Rainfern Manor",
+    "city": "Seattle",
+    "nightlyPrice": 133.5,
+    "guestRating": 3.9,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": true
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "seattle-09",
+    "name": "Rainfern Landing",
+    "city": "Seattle",
+    "nightlyPrice": 156,
+    "guestRating": 4.6,
+    "amenities": {
+      "freeWifi": true,
+      "parking": false,
+      "breakfast": false
+    },
+    "freeCancellation": true
+  },
+  {
+    "id": "seattle-10",
+    "name": "Rainfern Guesthouse",
+    "city": "Seattle",
+    "nightlyPrice": 179.5,
+    "guestRating": 3.3,
+    "amenities": {
+      "freeWifi": true,
+      "parking": true,
+      "breakfast": false
+    },
+    "freeCancellation": false
+  }
+]

@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: Hotel Search API
+  version: 0.1.0
+paths:
+  /hotels/search:
+    post:
+      operationId: searchHotels
+      summary: Find hotels in a city that satisfy every supplied constraint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HotelSearchRequest'
+            examples:
+              constrained:
+                summary: Austin hotels within a budget and without parking
+                value:
+                  city: Austin
+                  constraints:
+                    - {id: C1, field: nightlyPrice, operator: LTE, value: 112}
+                    - {id: C2, field: guestRating, operator: GTE, value: 3.5}
+                    - {id: C3, field: parking, operator: EQ, value: false}
+              cityOnly:
+                summary: All hotels in Seattle
+                value:
+                  city: Seattle
+                  constraints: []
+      responses:
+        '200':
+          description: Search completed successfully. An empty hotels array means no matches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HotelSearchResponse'
+              examples:
+                match:
+                  value:
+                    status: SUCCESS
+                    hotels:
+                      - id: austin-01
+                        name: Pecan Switch House
+                        city: Austin
+                        nightlyPrice: 112
+                        guestRating: 3.8
+                        freeWifi: true
+                        parking: false
+                        breakfast: false
+                        freeCancellation: true
+                    warnings: []
+                noMatches:
+                  value:
+                    status: SUCCESS
+                    hotels: []
+                    warnings: []
+        '400':
+          description: Malformed JSON or invalid request. Unsupported fields or operators, unknown properties, duplicate constraint IDs, missing required properties, and invalid values return this status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: 'constraints[1]: duplicate constraint ID: C1'
+                instance: /hotels/search
+components:
+  schemas:
+    HotelSearchRequest:
+      type: object
+      additionalProperties: false
+      required: [city, constraints]
+      properties:
+        city:
+          type: string
+          pattern: '\S'
+          description: Nonblank city name. Matching ignores case and surrounding whitespace.
+        constraints:
+          type: array
+          description: All constraints are mandatory. Supply an empty array for a city-only search. IDs must be unique within this array and are compared exactly, including case and whitespace.
+          items:
+            $ref: '#/components/schemas/SearchConstraint'
+    SearchConstraint:
+      type: object
+      additionalProperties: false
+      required: [id, field, operator, value]
+      properties:
+        id:
+          type: string
+          pattern: '\S'
+          description: Nonblank caller-provided ID preserved verbatim.
+        field:
+          $ref: '#/components/schemas/ConstraintField'
+        operator:
+          $ref: '#/components/schemas/ComparisonOperator'
+        value:
+          type: [number, boolean]
+          description: Numeric comparisons use decimals. Supply a JSON number or boolean as required by the field.
+      oneOf:
+        - properties:
+            field: {const: nightlyPrice}
+            value: {type: number, minimum: 0, description: Nightly price in USD.}
+        - properties:
+            field: {const: guestRating}
+            value: {type: number, minimum: 0, maximum: 5}
+        - properties:
+            field: {enum: [freeWifi, parking, breakfast, freeCancellation]}
+            operator: {const: EQ}
+            value: {type: boolean}
+    ConstraintField:
+      type: string
+      enum: [nightlyPrice, guestRating, freeWifi, parking, breakfast, freeCancellation]
+      description: Exact, case-sensitive API field name.
+    ComparisonOperator:
+      type: string
+      enum: [EQ, LT, LTE, GT, GTE]
+      description: Exact, case-sensitive comparison operator.
+    HotelSearchResponse:
+      type: object
+      required: [status, hotels, warnings]
+      properties:
+        status:
+          $ref: '#/components/schemas/SearchStatus'
+        hotels:
+          type: array
+          description: Matches sorted by hotel ID.
+          items:
+            $ref: '#/components/schemas/HotelResult'
+        warnings:
+          type: array
+          description: Always empty in the current implementation.
+          items:
+            $ref: '#/components/schemas/SearchWarning'
+    SearchStatus:
+      type: string
+      enum: [SUCCESS, PARTIAL_SUCCESS, FAILURE]
+      description: The current endpoint returns SUCCESS in every HTTP 200 response.
+    HotelResult:
+      type: object
+      description: Unavailable attributes are included explicitly as JSON null. Numeric zero and boolean false are observed values.
+      required: [id, name, city, nightlyPrice, guestRating, freeWifi, parking, breakfast, freeCancellation]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        city: {type: string}
+        nightlyPrice: {type: [number, 'null'], minimum: 0, description: Nightly price in USD.}
+        guestRating: {type: [number, 'null'], minimum: 0, maximum: 5}
+        freeWifi: {type: [boolean, 'null']}
+        parking: {type: [boolean, 'null'], description: Parking availability.}
+        breakfast: {type: [boolean, 'null'], description: Breakfast availability.}
+        freeCancellation: {type: [boolean, 'null']}
+    SearchWarning:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+    ValidationProblem:
+      type: object
+      required: [status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer, const: 400}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}

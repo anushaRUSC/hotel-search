@@ -6,7 +6,25 @@ paths:
   /hotels/search:
     post:
       operationId: searchHotels
-      summary: Find hotels in a city that satisfy every supplied constraint
+      summary: Search for hotel candidates in a city
+      description: Healthy searches return hotels that satisfy all supplied constraints. During observed dependency failures, candidates with unavailable constrained attributes are retained if the remaining constraints allow them.
+      parameters:
+        - name: X-Experiment-Scenario
+          in: header
+          required: false
+          description: Exact configured scenario ID. Supply both experiment headers or omit both for the normal no-failure search. Invalid values and incomplete pairs return HTTP 400.
+          schema:
+            type: string
+            pattern: '\S'
+          example: RATINGS_TEMPORARY
+        - name: X-Experiment-Attempt
+          in: header
+          required: false
+          description: Attempt 1 is the initial request and attempt 2 is the optional retry. Supply this header together with X-Experiment-Scenario.
+          schema:
+            type: string
+            enum: ['1', '2']
+          example: '1'
       requestBody:
         required: true
         content:
@@ -29,7 +47,7 @@ paths:
                   constraints: []
       responses:
         '200':
-          description: Search completed successfully. An empty hotels array means no matches.
+          description: Search outcome, including healthy and degraded executions. An empty hotels array can occur with any status.
           content:
             application/json:
               schema:
@@ -54,8 +72,24 @@ paths:
                     status: SUCCESS
                     hotels: []
                     warnings: []
+                partial:
+                  value:
+                    status: PARTIAL_SUCCESS
+                    hotels:
+                      - id: boston-01
+                        name: Lantern Quay Inn
+                        city: Boston
+                        nightlyPrice: 119
+                        guestRating: null
+                        freeWifi: true
+                        parking: true
+                        breakfast: false
+                        freeCancellation: false
+                    warnings:
+                      - code: DEPENDENCY_FAILURE
+                        message: Some hotel information could not be retrieved.
         '400':
-          description: Malformed JSON or invalid request. Unsupported fields or operators, unknown properties, missing required properties, and invalid values return this status.
+          description: Malformed JSON, invalid search criteria, or invalid experiment headers. Both experiment headers must be supplied together with a valid scenario ID and attempt.
           content:
             application/problem+json:
               schema:
@@ -79,7 +113,7 @@ components:
           description: Nonblank city name. Matching ignores case and surrounding whitespace.
         constraints:
           type: array
-          description: Every constraint must match. The API preserves array order and accepts multiple constraints on the same field. Supply an empty array for a city-only search.
+          description: Healthy searches require every constraint to match. During a dependency failure, a constraint blocked by unavailable data leaves the candidate eligible if the remaining constraints allow it. The API preserves array order and supports multiple constraints on the same field. Supply an empty array for a city-only search.
           items:
             $ref: '#/components/schemas/SearchConstraint'
     SearchConstraint:
@@ -121,18 +155,18 @@ components:
           $ref: '#/components/schemas/SearchStatus'
         hotels:
           type: array
-          description: Matches sorted by hotel ID.
+          description: Eligible candidates sorted by hotel ID. During degraded execution, a returned hotel can have unavailable constrained attributes.
           items:
             $ref: '#/components/schemas/HotelResult'
         warnings:
           type: array
-          description: Always empty in the current implementation.
+          description: Empty for SUCCESS. Degraded searches return one generic DEPENDENCY_FAILURE warning.
           items:
             $ref: '#/components/schemas/SearchWarning'
     SearchStatus:
       type: string
       enum: [SUCCESS, PARTIAL_SUCCESS, FAILURE]
-      description: The current endpoint returns SUCCESS in every HTTP 200 response.
+      description: SUCCESS means no observed dependency failures. PARTIAL_SUCCESS means candidate processing could proceed despite a dependency failure. FAILURE means a critical failure prevented candidate discovery.
     HotelResult:
       type: object
       description: Unavailable attributes are included explicitly as JSON null. Numeric zero and boolean false are observed values.

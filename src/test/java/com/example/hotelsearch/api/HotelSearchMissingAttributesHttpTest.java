@@ -6,7 +6,8 @@ import com.example.hotelsearch.service.AmenitiesService.Amenities;
 import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -38,27 +39,37 @@ class HotelSearchMissingAttributesHttpTest {
                 (city, context) -> new DependencyResult<>(DependencyService.INVENTORY,
                         Map.of("test-01", new InventoryHotel("test-01", "Fixture Hotel", city)), Set.of()),
                 (ids, context) -> new DependencyResult<>(DependencyService.PRICING, Map.of("test-01", BigDecimal.ZERO), Set.of()),
-                (ids, context) -> new DependencyResult<>(DependencyService.RATINGS, Map.of(), Set.of()),
+                (ids, context) -> new DependencyResult<>(DependencyService.RATINGS, Map.of(),
+                        context.scenarioId().equals("RATINGS_TEMPORARY") && context.attempt() == 1 ? Set.copyOf(ids) : Set.of()),
                 (ids, context) -> new DependencyResult<>(DependencyService.AMENITIES,
                         Map.of("test-01", new Amenities(null, false, null)), Set.of()),
                 (ids, context) -> new DependencyResult<>(DependencyService.CANCELLATION, Map.of(), Set.of()));
     }
 
-    @Test
-    void includesNullValuesAlongsideObservedFalseAndZero() throws Exception {
-        var response = mvc.perform(post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content("""
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void includesNullValuesAlongsideObservedFalseAndZero(boolean degraded) throws Exception {
+        var request = post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content("""
                 {"city":"Austin","constraints":[
                   {"field":"nightlyPrice","operator":"EQ","value":0},
                   {"field":"parking","operator":"EQ","value":false}
                 ]}
-                """)).andReturn().getResponse();
+                """);
+        if (degraded) {
+            request.header("X-Experiment-Scenario", "RATINGS_TEMPORARY").header("X-Experiment-Attempt", "1");
+        }
+        var response = mvc.perform(request).andReturn().getResponse();
         assertEquals(200, response.getStatus());
+        String status = degraded ? "PARTIAL_SUCCESS" : "SUCCESS";
+        String warnings = degraded ? """
+                [{"code":"DEPENDENCY_FAILURE","message":"Some hotel information could not be retrieved."}]
+                """ : "[]";
         assertEquals(mapper.readTree("""
-                {"status":"SUCCESS","hotels":[
+                {"status":"%s","hotels":[
                   {"id":"test-01","name":"Fixture Hotel","city":"Austin",
                    "nightlyPrice":0,"guestRating":null,"freeWifi":null,"parking":false,
                    "breakfast":null,"freeCancellation":null}
-                ],"warnings":[]}
-                """), mapper.readTree(response.getContentAsString()));
+                ],"warnings":%s}
+                """.formatted(status, warnings)), mapper.readTree(response.getContentAsString()));
     }
 }

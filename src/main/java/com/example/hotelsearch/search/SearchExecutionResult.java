@@ -6,12 +6,12 @@ import com.example.hotelsearch.service.DependencyStatus;
 
 import java.util.List;
 
-record SearchExecutionResult(List<Hotel> candidates, DependencyOutcomes dependencyOutcomes) {
-    SearchExecutionResult {
+public record SearchExecutionResult(List<Hotel> candidates, DependencyOutcomes dependencyOutcomes) {
+    public SearchExecutionResult {
         candidates = List.copyOf(candidates);
     }
 
-    boolean hasCriticalFailure() {
+    public boolean hasCriticalFailure() {
         return dependencyOutcomes.inventory().status() == DependencyStatus.FAILURE;
     }
 }

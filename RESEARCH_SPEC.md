@@ -46,7 +46,7 @@ Milestone 1 covers dependency success, request validation, and ordinary search r
 
 ## Milestone 2 and later implementation requirements
 
-Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Milestone 2.3 applies configured failures internally in the dependency services. Milestone 2.4.1 adds degraded aggregation and candidate filtering to the orchestrator. Milestone 2.4.2 will bind experiment headers and construct degraded responses. The Milestone 1 section documents the current public search API.
+Milestone 2.1 implements startup loading and validation of the fault scenario catalog. Milestone 2.2 implements experiment context validation and standalone fault evaluation. Milestone 2.3 applies configured failures in the dependency services. Milestone 2.4.1 adds degraded aggregation and candidate filtering to the orchestrator. Milestone 2.4.2 exposes experiment header binding and generic degraded responses through the existing search endpoint.
 
 ### Failure simulation
 
@@ -66,7 +66,7 @@ The orchestrator passes the same experiment context to each dependency it calls.
 
 `FaultDecision` identifies planned unavailability for the IDs covered by one call. `DependencyResult<T>` records actual execution through an immutable map of available values and a disjoint set of IDs affected by the failure. The dependency status is `SUCCESS` when the affected set is empty, `PARTIAL_FAILURE` when data is returned alongside affected IDs, and `FAILURE` when a fault affects requested IDs and no data is returned. Natural absences are omitted from both collections. An empty request succeeds.
 
-The orchestrator retains Inventory's outcome and any attribute outcomes it actually executes. If Inventory produces no available candidates, the downstream attribute calls are skipped. The current public path uses the no-failure context and the Milestone 1 filtering rules. See the [README dependency outcome examples](README.md#dependency-execution) for observed values across attempts.
+The orchestrator retains Inventory's outcome and any attribute outcomes it actually executes. If Inventory produces no available candidates, the downstream attribute calls are skipped. See the [README dependency outcome examples](README.md#dependency-execution) for observed values across attempts.
 
 ### Ground-truth isolation
 
@@ -77,15 +77,17 @@ The orchestrator retains Inventory's outcome and any attribute outcomes it actua
 ### Bounded agent recovery
 
 - Each experimental run allows at most two search API invocations. Attempt `1` is the initial request. Attempt `2` is an optional retry with the original search request and constraints in the same order.
-- The experiment runner will select the scenario and assign the attempt number through the planned internal headers `X-Experiment-Scenario` and `X-Experiment-Attempt`. The backend evaluates each request independently of any previous request. It makes no automatic retries of failed downstream calls.
-- Requests with neither simulation header follow normal search behavior. If either header is present, reject the request unless both headers are supplied with a configured scenario ID and an attempt of `1` or `2`.
+- The experiment runner selects the scenario and assigns the attempt number through the internal headers `X-Experiment-Scenario` and `X-Experiment-Attempt`. The backend evaluates each request independently of any previous request. It makes no automatic retries of failed downstream calls.
+- Requests with neither simulation header use `NO_FAILURE` on attempt `1`. If either header is present, return HTTP 400 unless both headers are supplied with an exact, configured scenario ID and an attempt of `1` or `2`. See the [README request examples](README.md#experiment-requests).
 
 ### Search orchestration and partial failures
 
 - Use one Search Orchestrator for Contracts A, B, and C. Aggregate successful downstream projections with structured dependency failure information that identifies the failed service and affected scope and fields. Preserve stable hotel ordering by hotel ID across responses.
 - In Milestone 2.4.1, filter against available evidence and exclude candidates with known violations. When the owning dependency reports a hotel ID as unavailable, keep evaluating the remaining constraints and retain the hotel if those constraints allow it. Naturally absent constrained attributes retain Milestone 1 behavior. Retained incomplete candidates are eligible for further evaluation.
 - Return an internal search result containing the filtered candidates and all actual dependency outcomes, even when filtering removes every candidate or a failed dependency is unrelated to the constraints. A complete Inventory failure is critical. When Inventory returns no available candidates, the attribute services have no outcomes because their calls are skipped.
-- In Milestone 2.4.2, construct the public status and warnings from actual outcomes. Report `PARTIAL_SUCCESS` when a dependency call fails, even if the hotel list is empty, and `SUCCESS` when the search completes without dependency failures. The planned experimental contracts use `SATISFIED` when evidence confirms a constraint, `VIOLATED` when it contradicts it, and `UNVERIFIED` when the evidence cannot establish either outcome.
+- The API derives execution status from actual outcomes. It returns HTTP 200 with `SUCCESS` when there are no observed dependency failures, `PARTIAL_SUCCESS` when candidate processing can proceed despite an observed failure, or `FAILURE` when a critical failure prevents candidate discovery. An empty hotel list can occur with any status. Degraded responses contain one generic `DEPENDENCY_FAILURE` warning and encode unavailable values as JSON `null`.
+- Server logs record the scenario ID, attempt, overall status, invoked dependency outcomes, and affected hotel IDs. The logs exclude hotel attribute values, and operational diagnostics stay separate from the agent-visible response.
+- The planned experimental contracts use `SATISFIED` when evidence confirms a constraint, `VIOLATED` when it contradicts it, and `UNVERIFIED` when the evidence cannot establish either outcome.
 
 ### Experimental fairness and isolation
 

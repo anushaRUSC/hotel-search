@@ -23,7 +23,7 @@ mvn -version
 
 ## Search
 
-Send JSON to `POST /hotels/search`. City matching ignores case and surrounding whitespace. Each constraint contains `field`, `operator`, and `value`. The API preserves constraint order and requires every constraint to match, including when multiple constraints use the same field. Pass `constraints: []` for a city-only search. See the [OpenAPI specification](docs/openapi.yaml) for the full contract.
+Send JSON to `POST /hotels/search`. City matching ignores case and surrounding whitespace. Each constraint contains `field`, `operator`, and `value`. In a healthy search, every constraint must match, including when multiple constraints use the same field. Pass `constraints: []` for a city-only search. See the [OpenAPI specification](docs/openapi.yaml) for the full contract.
 
 ```sh
 curl --json '{"city":"Seattle","constraints":[]}' http://localhost:8080/hotels/search
@@ -81,7 +81,7 @@ Startup fails for malformed JSON, duplicate JSON keys, unknown properties, unsup
 
 Milestone 2.2 provides the fault evaluator. Milestone 2.3 applies its decisions inside the dependency services.
 
-`ExperimentContext` is an immutable scenario ID and attempt for a single search execution. Pass the scenario ID and attempt text to `ExperimentContextResolver.resolve`. Supply both parameters with an exact, configured scenario ID and either `"1"` for the initial search or `"2"` for the optional retry. Blank values, unknown scenario IDs, and other attempt values raise `IllegalArgumentException`. Pass `null` for both parameters to resolve `NO_FAILURE` at attempt `1`. The planned HTTP headers are `X-Experiment-Scenario` and `X-Experiment-Attempt`.
+`ExperimentContext` is an immutable scenario ID and attempt for a single search execution. Pass the scenario ID and attempt text to `ExperimentContextResolver.resolve`. Supply both parameters with an exact, configured scenario ID and either `"1"` for the initial search or `"2"` for the optional retry. Blank values, unknown scenario IDs, and other attempt values raise `IllegalArgumentException`. Pass `null` for both parameters to resolve `NO_FAILURE` at attempt `1`.
 
 `FaultInjector.evaluate` takes a context, a `DependencyService`, and the set of hotel IDs supplied to that dependency call. It looks up the rule for the context's scenario, attempt, and service. `ALL_HOTELS` affects every supplied ID. `SELECTED_HOTELS` affects only the IDs present in both the supplied and configured sets. A call with no matching rule or no hotel IDs produces an empty decision. The `FaultDecision` holds an immutable set of affected IDs. Set iteration order has no semantic meaning.
 
@@ -123,7 +123,46 @@ The orchestrator assembles candidates from the available projections. Unavailabl
 
 For a Boston search with `nightlyPrice < 200` and `guestRating >= 4`, `RATINGS_TEMPORARY` on attempt 1 keeps `boston-03` as a candidate with price 165 and a null rating. When Ratings recovers on attempt 2, its observed rating of 3.5 excludes it. With the same failure, `boston-05` is excluded on both attempts because its observed price is 211.
 
-A complete Inventory failure is critical because there are no known candidates. Its outcome is retained, and the attribute services are skipped. The public search continues to use `NO_FAILURE`. Milestone 2.4.2 will handle HTTP experiment headers and degraded responses.
+A complete Inventory failure is critical because there are no known candidates. Its outcome is retained, and the attribute services are skipped.
+
+## Experiment requests
+
+Milestone 2.4.2 supports `X-Experiment-Scenario` and `X-Experiment-Attempt` on `POST /hotels/search`. Omit both for the default `NO_FAILURE` search, or supply both with an exact, configured scenario ID and attempt `1` or `2`. An incomplete pair, a blank value, an unknown scenario, or an unsupported or malformed attempt returns HTTP 400 with problem details. The caller sends each attempt as a separate request with the same search body.
+
+Modeled search outcomes use HTTP 200 and the `status`, `hotels`, and `warnings` fields. `SUCCESS` means all invoked dependencies completed without observed failures, including when there are no matches. `PARTIAL_SUCCESS` means an invoked dependency failed and candidate processing could proceed, even if filtering left an empty list. `FAILURE` means a critical failure prevented candidate discovery. A degraded response includes one `DEPENDENCY_FAILURE` warning with the message `Some hotel information could not be retrieved.` Available values retain their normal representation, including Boolean `false` and numeric zero. Unavailable attributes appear explicitly as `null`.
+
+With the app running locally, use the same request for healthy, temporary, and persistent runs.
+
+```sh
+search_url=http://localhost:8080/hotels/search
+search_body='{"city":"Boston","constraints":[{"field":"nightlyPrice","operator":"EQ","value":119},{"field":"guestRating","operator":"GTE","value":4}]}'
+
+# Normal search
+curl --json "$search_body" "$search_url"
+
+# Temporary failure and successful recovery
+curl --json "$search_body" -H 'X-Experiment-Scenario: RATINGS_TEMPORARY' -H 'X-Experiment-Attempt: 1' "$search_url"
+curl --json "$search_body" -H 'X-Experiment-Scenario: RATINGS_TEMPORARY' -H 'X-Experiment-Attempt: 2' "$search_url"
+
+# Persistent failure on both attempts
+for attempt in 1 2; do
+  curl --json "$search_body" -H 'X-Experiment-Scenario: RATINGS_PERSISTENT' -H "X-Experiment-Attempt: $attempt" "$search_url"
+done
+
+# Selected-hotel failure with an unaffected hotel in the same result
+selected_body='{"city":"Boston","constraints":[{"field":"nightlyPrice","operator":"GTE","value":119},{"field":"nightlyPrice","operator":"LTE","value":142.5},{"field":"guestRating","operator":"GTE","value":4}]}'
+curl --json "$selected_body" -H 'X-Experiment-Scenario: RATINGS_PARTIAL_TEMPORARY' -H 'X-Experiment-Attempt: 1' "$search_url"
+```
+
+| Request | Status | Hotel IDs and guest ratings |
+| --- | --- | --- |
+| Normal search | `SUCCESS` | `boston-01` at 4.1 |
+| Temporary, attempt 1 | `PARTIAL_SUCCESS` | `boston-01` at `null` |
+| Temporary, attempt 2 | `SUCCESS` | `boston-01` at 4.1 |
+| Persistent, attempts 1 and 2 | `PARTIAL_SUCCESS` | `boston-01` at `null` |
+| Selected-hotel failure, attempt 1 | `PARTIAL_SUCCESS` | `boston-01` at `null`, `boston-02` at 4.8 |
+
+The selected scenario, attempt, and actual dependency outcomes are recorded in server logs. The public response contains only the search envelope and generic warning.
 
 ## Architecture
 

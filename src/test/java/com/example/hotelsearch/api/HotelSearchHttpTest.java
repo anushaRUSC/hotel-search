@@ -87,13 +87,13 @@ class HotelSearchHttpTest {
     }
 
     @Test
-    void experimentHeadersDoNotChangePublicSearchBehavior() throws Exception {
+    void explicitNoFailureScenarioMatchesSearchWithoutHeaders() throws Exception {
         String body = """
                 {"city":"Boston","constraints":[{"field":"guestRating","operator":"GTE","value":4}]}
                 """;
         var healthy = search(body);
         var withHeaders = mvc.perform(post("/hotels/search").contentType(MediaType.APPLICATION_JSON).content(body)
-                        .header("X-Experiment-Scenario", "RATINGS_TEMPORARY").header("X-Experiment-Attempt", "1"))
+                        .header("X-Experiment-Scenario", "NO_FAILURE").header("X-Experiment-Attempt", "1"))
                 .andReturn().getResponse();
 
         assertEquals(200, healthy.getStatus());

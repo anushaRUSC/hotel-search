@@ -18,7 +18,6 @@ import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 public class SearchOrchestrator {
     private static final Amenities MISSING_AMENITIES = new Amenities(null, null, null);
@@ -46,7 +45,7 @@ public class SearchOrchestrator {
         return result.candidates();
     }
 
-    SearchExecutionResult executeSearch(SearchCriteria criteria, ExperimentContext context) {
+    public SearchExecutionResult executeSearch(SearchCriteria criteria, ExperimentContext context) {
         var outcomes = executeDependencies(criteria.city(), context);
         if (outcomes.attributes().isEmpty()) {
             return new SearchExecutionResult(List.of(), outcomes);
@@ -86,19 +85,27 @@ public class SearchOrchestrator {
         return new DependencyOutcomes(inventoryResult, candidates, Optional.of(attributes));
     }
 
-    record DependencyOutcomes(DependencyResult<InventoryHotel> inventory, List<InventoryHotel> candidates,
-                              Optional<AttributeOutcomes> attributes) {
-        DependencyOutcomes {
+    public record DependencyOutcomes(DependencyResult<InventoryHotel> inventory, List<InventoryHotel> candidates,
+                                     Optional<AttributeOutcomes> attributes) {
+        public DependencyOutcomes {
             candidates = List.copyOf(candidates);
         }
 
-        boolean hasFailures() {
-            return inventory.status() != DependencyStatus.SUCCESS || attributes.stream().anyMatch(AttributeOutcomes::hasFailures);
+        public List<DependencyResult<?>> results() {
+            if (attributes.isEmpty()) {
+                return List.of(inventory);
+            }
+            var observed = attributes.orElseThrow();
+            return List.of(inventory, observed.pricing(), observed.ratings(), observed.amenities(), observed.cancellation());
+        }
+
+        public boolean hasFailures() {
+            return results().stream().anyMatch(result -> result.status() != DependencyStatus.SUCCESS);
         }
     }
 
-    record AttributeOutcomes(DependencyResult<BigDecimal> pricing, DependencyResult<BigDecimal> ratings,
-                             DependencyResult<Amenities> amenities, DependencyResult<Boolean> cancellation) {
+    public record AttributeOutcomes(DependencyResult<BigDecimal> pricing, DependencyResult<BigDecimal> ratings,
+                                    DependencyResult<Amenities> amenities, DependencyResult<Boolean> cancellation) {
         boolean isUnavailable(ConstraintField field, String hotelId) {
             DependencyResult<?> outcome = switch (field) {
                 case NIGHTLY_PRICE -> pricing;
@@ -107,11 +114,6 @@ public class SearchOrchestrator {
                 case FREE_CANCELLATION -> cancellation;
             };
             return outcome.unavailableHotelIds().contains(hotelId);
-        }
-
-        boolean hasFailures() {
-            return Stream.of(pricing, ratings, amenities, cancellation)
-                    .anyMatch(result -> result.status() != DependencyStatus.SUCCESS);
         }
     }
 }

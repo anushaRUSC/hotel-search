@@ -7,6 +7,7 @@ import com.example.hotelsearch.search.SearchExecutionResult;
 import com.example.hotelsearch.search.SearchOrchestrator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,9 +32,10 @@ public class HotelSearchController {
 
     @PostMapping(path = "/hotels/search", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public HotelSearchResponse search(@RequestBody HotelSearchRequest request,
-                                      @RequestHeader(name = "X-Experiment-Scenario", required = false) String scenarioId,
-                                      @RequestHeader(name = "X-Experiment-Attempt", required = false) String attempt) {
+    public SearchResponse search(@RequestBody HotelSearchRequest request,
+                                 @RequestHeader(name = "X-Experiment-Scenario", required = false) String scenarioId,
+                                 @RequestHeader(name = "X-Experiment-Attempt", required = false) String attempt,
+                                 @RequestHeader HttpHeaders headers) {
         SearchCriteria criteria;
         try {
             criteria = SearchRequestParser.parse(request);
@@ -41,8 +43,9 @@ public class HotelSearchController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
         }
         ExperimentContext context = resolveContext(scenarioId, attempt);
+        ApiContract contract = resolveContract(headers.get("X-Experiment-Contract"));
         SearchExecutionResult execution = orchestrator.executeSearch(criteria, context);
-        HotelSearchResponse response = HotelSearchResponseBuilder.build(execution);
+        SearchResponse response = HotelSearchResponseBuilder.build(execution, contract);
         logExecution(context, execution, response.status());
         return response;
     }
@@ -57,6 +60,21 @@ public class HotelSearchController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Supply both experiment headers with a configured scenario ID and an attempt of 1 or 2", error);
         }
+    }
+
+    private static ApiContract resolveContract(List<String> values) {
+        if (values == null) {
+            return ApiContract.A;
+        }
+        if (values.size() == 1) {
+            String value = values.getFirst();
+            for (ApiContract contract : ApiContract.values()) {
+                if (contract.name().equals(value)) {
+                    return contract;
+                }
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Supply one X-Experiment-Contract value of A, B, or C");
     }
 
     private static void logExecution(ExperimentContext context, SearchExecutionResult execution, SearchStatus status) {

@@ -19,6 +19,14 @@ final class HotelSearchResponseBuilder {
     private HotelSearchResponseBuilder() {
     }
 
+    static SearchResponse build(SearchExecutionResult execution, ApiContract contract) {
+        return switch (contract) {
+            case A -> build(execution);
+            case B -> buildContractB(execution);
+            case C -> buildContractC(execution);
+        };
+    }
+
     static HotelSearchResponse build(SearchExecutionResult execution) {
         SearchStatus status = statusFor(execution);
         List<SearchWarning> warnings = status == SearchStatus.SUCCESS ? List.of() : List.of(DEPENDENCY_FAILURE);

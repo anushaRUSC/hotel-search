@@ -6,6 +6,7 @@ import com.example.hotelsearch.service.AmenitiesService.Amenities;
 import com.example.hotelsearch.service.DependencyResult;
 import com.example.hotelsearch.service.InventoryService.InventoryHotel;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,5 +74,37 @@ class HotelSearchMissingAttributesHttpTest {
                    "breakfast":null,"freeCancellation":null}
                 ],"warnings":%s}
                 """.formatted(status, warnings)), mapper.readTree(response.getContentAsString()));
+    }
+
+    @Test
+    void contractCPreservesNullFalseAndZeroAlongsideVerificationStates() throws Exception {
+        MockHttpServletResponse response = mvc.perform(post("/hotels/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Experiment-Contract", "C")
+                        .header("X-Experiment-Scenario", "RATINGS_TEMPORARY")
+                        .header("X-Experiment-Attempt", "1")
+                        .content("""
+                                {"city":"Austin","constraints":[
+                                  {"field":"nightlyPrice","operator":"EQ","value":0},
+                                  {"field":"parking","operator":"EQ","value":false},
+                                  {"field":"guestRating","operator":"GTE","value":4}
+                                ]}
+                                """))
+                .andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        assertEquals(mapper.readTree("""
+                {"status":"PARTIAL_SUCCESS","hotels":[
+                  {"id":"test-01","name":"Fixture Hotel","city":"Austin",
+                   "nightlyPrice":0,"guestRating":null,"freeWifi":null,"parking":false,
+                   "breakfast":null,"freeCancellation":null,"constraintVerifications":[
+                     {"constraintIndex":0,"state":"SATISFIED"},
+                     {"constraintIndex":1,"state":"SATISFIED"},
+                     {"constraintIndex":2,"state":"UNVERIFIED"}
+                   ]}
+                ],"warnings":[
+                  {"code":"DEPENDENCY_FAILURE","message":"Some hotel information could not be retrieved.",
+                   "service":"RATINGS","affectedFields":["guestRating"],"affectedHotelIds":["test-01"]}
+                ]}
+                """), mapper.readTree(response.getContentAsString()));
     }
 }

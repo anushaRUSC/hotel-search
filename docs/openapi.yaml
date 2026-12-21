@@ -12,7 +12,7 @@ paths:
         - name: X-Experiment-Scenario
           in: header
           required: false
-          description: Exact configured scenario ID. Supply both experiment headers or omit both for the normal no-failure search. Invalid values and incomplete pairs return HTTP 400.
+          description: Exact configured scenario ID. Supply both the scenario and attempt headers or omit both for a normal no-failure search. Invalid values and incomplete pairs return HTTP 400.
           schema:
             type: string
             pattern: '\S'
@@ -25,6 +25,15 @@ paths:
             type: string
             enum: ['1', '2']
           example: '1'
+        - name: X-Experiment-Contract
+          in: header
+          required: false
+          description: Selects the response representation independently of the scenario and attempt. Supply one uppercase value or omit this header for Contract A. Blank, unsupported, repeated, or comma-separated values return HTTP 400.
+          schema:
+            type: string
+            enum: [A, B, C]
+            default: A
+          example: C
       requestBody:
         required: true
         content:
@@ -47,11 +56,14 @@ paths:
                   constraints: []
       responses:
         '200':
-          description: Search outcome, including healthy and degraded executions. An empty hotels array can occur with any status.
+          description: Search outcome under the selected contract, including healthy and degraded executions. An empty hotels array can occur with any status. Status, hotel attributes, and hotel ordering are identical across contracts for the same search, scenario, and attempt.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HotelSearchResponse'
+                anyOf:
+                  - $ref: '#/components/schemas/HotelSearchResponse'
+                  - $ref: '#/components/schemas/ContractBSearchResponse'
+                  - $ref: '#/components/schemas/ContractCSearchResponse'
               examples:
                 match:
                   value:
@@ -89,7 +101,7 @@ paths:
                       - code: DEPENDENCY_FAILURE
                         message: Some hotel information could not be retrieved.
         '400':
-          description: Malformed JSON, invalid search criteria, or invalid experiment headers. Both experiment headers must be supplied together with a valid scenario ID and attempt.
+          description: Malformed JSON, invalid search criteria, or invalid experiment headers. Scenario and attempt headers must be supplied together with valid values. The contract header, when supplied, accepts one uppercase A, B, or C.
           content:
             application/problem+json:
               schema:
@@ -149,6 +161,8 @@ components:
       description: Exact, case-sensitive comparison operator.
     HotelSearchResponse:
       type: object
+      description: Default Contract A response with generic degradation warnings.
+      additionalProperties: false
       required: [status, hotels, warnings]
       properties:
         status:
@@ -158,11 +172,13 @@ components:
           description: Eligible candidates sorted by hotel ID. During degraded execution, a returned hotel can have unavailable constrained attributes.
           items:
             $ref: '#/components/schemas/HotelResult'
+            unevaluatedProperties: false
         warnings:
           type: array
           description: Empty for SUCCESS. Degraded searches return one generic DEPENDENCY_FAILURE warning.
           items:
             $ref: '#/components/schemas/SearchWarning'
+            unevaluatedProperties: false
     SearchStatus:
       type: string
       enum: [SUCCESS, PARTIAL_SUCCESS, FAILURE]
@@ -189,7 +205,7 @@ components:
         message: {type: string}
     ContractBSearchResponse:
       type: object
-      description: Planned Contract B response with dependency-specific warnings. The current endpoint serves Contract A.
+      description: Contract B response with one warning per observed dependency failure.
       additionalProperties: false
       required: [status, hotels, warnings]
       properties:
@@ -199,6 +215,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HotelResult'
+            unevaluatedProperties: false
         warnings:
           type: array
           items:
@@ -226,7 +243,7 @@ components:
               items: {type: string}
     ContractCSearchResponse:
       type: object
-      description: Planned Contract C response with Contract B warnings and per-hotel constraint verification. The current endpoint serves Contract A.
+      description: Contract C response with the same warnings as Contract B and ordered per-hotel constraint verification.
       additionalProperties: false
       required: [status, hotels, warnings]
       properties:

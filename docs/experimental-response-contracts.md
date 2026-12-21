@@ -1,6 +1,6 @@
 # Experimental hotel search response contracts
 
-Milestone 4.1 defines the response models for Contracts A, B, and C. In Milestone 4.2, `HotelSearchResponseBuilder` constructs all three internally from a `SearchExecutionResult`. `POST /hotels/search` serves Contract A today. Public contract selection is planned for Milestone 4.3. The formal schemas are in the [OpenAPI specification](openapi.yaml).
+Milestone 4.3 serves Contracts A, B, and C through `POST /hotels/search`. Send one uppercase `A`, `B`, or `C` in the optional `X-Experiment-Contract` header. Omit it for A. Blank, unsupported, or multiple values return HTTP 400. The scenario and attempt header pair remains optional regardless of which contract you select. For request examples and schemas, see the [README](../README.md#experimental-response-contracts) and the [OpenAPI specification](openapi.yaml).
 
 Every contract uses the same search status, hotel attributes, and ordering. Each adds information to the previous contract. Unavailable attributes appear as JSON `null`. Observed `false` and zero values retain their usual representation, and empty collections appear as `[]`.
 
@@ -8,7 +8,7 @@ All three examples use `nightlyPrice EQ 119`, `guestRating GTE 4`, and `freeWifi
 
 ## Contract A
 
-The current response includes a generic degradation warning.
+The default response includes a generic degradation warning.
 
 ```json
 {
@@ -127,4 +127,4 @@ Contract C uses Contract B warnings and adds `constraintVerifications` to each f
 - Removing `service`, `affectedFields`, and `affectedHotelIds` from Contract B warnings and consolidating identical generic warnings yields Contract A.
 - Removing `constraintVerifications` from each Contract C hotel yields Contract B, preserving hotel and warning order and content.
 
-Response-builder tests check both projections using JSON built from the same internal result. Search status is determined from the actual dependency outcomes for every contract.
+Response-builder tests check both projections using JSON built from the same internal result. HTTP integration tests also send the same search and failure configuration under each contract and compare the resulting JSON. Search status is determined from the actual dependency outcomes for every contract.

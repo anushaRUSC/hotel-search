@@ -6,7 +6,7 @@ This independent empirical software engineering study asks whether explicit cons
 
 The study uses individual constraints on the six existing hotel attributes. Composite constraints and the mandatory nightly fee use case are deferred.
 
-## Planned experimental contracts
+## Experimental API contracts
 
 | Contract | Information returned when a dependency fails |
 | --- | --- |
@@ -16,7 +16,9 @@ The study uses individual constraints on the six existing hotel attributes. Comp
 
 Contract C adds a `constraintVerifications` array to each hotel. Each entry contains a zero-based `constraintIndex` into the original request and a `state`. The array follows request order and is empty for city-only searches. All three contracts share the same search status, hotel attributes, and hotel order. See the [response contract definitions](docs/experimental-response-contracts.md) for examples and equivalence rules and [Experimental fairness and isolation](#experimental-fairness-and-isolation) for the shared controls.
 
-Milestone 4.1 defines the response models. Milestone 4.2 constructs all three contracts from the same `SearchExecutionResult`, sharing status and hotel attribute mapping. Contracts B and C use identical warnings built from actual dependency failures and list only affected hotels that survive filtering. Contract C copies the retained verification states using their request positions. The endpoint serves Contract A, and public selection is planned for Milestone 4.3.
+Milestones 4.1 and 4.2 define and build all three response models from the same `SearchExecutionResult`. Contracts B and C use identical warnings based on actual dependency failures and list only affected hotels that survive filtering. Contract C copies the retained verification states using their request positions.
+
+Milestone 4.3 exposes all three contracts through the optional `X-Experiment-Contract` header on `POST /hotels/search`. Omission selects A. A supplied header must have one uppercase value of `A`, `B`, or `C`. Invalid values, including `B+`, yield HTTP 400 before search execution. The enhanced-prompting condition B+ uses Contract B. Contract selection is independent of the scenario and attempt headers and applies only when building the response from the shared search result. See the [README contract requests](README.md#experimental-response-contracts).
 
 ## Architecture
 
@@ -90,7 +92,7 @@ The orchestrator retains Inventory's outcome and any attribute outcomes it actua
 - Use one Search Orchestrator for Contracts A, B, and C. Aggregate successful downstream projections with structured dependency failure information that identifies the failed service and affected scope and fields. Preserve stable hotel ordering by hotel ID across responses.
 - In Milestone 2.4.1, filter against available evidence and exclude candidates with known violations. When the owning dependency reports a hotel ID as unavailable, keep evaluating the remaining constraints and retain the hotel if those constraints allow it. Naturally absent constrained attributes retain Milestone 1 behavior. Retained incomplete candidates are eligible for further evaluation.
 - Return an internal search result containing the filtered candidates and all actual dependency outcomes, even when filtering removes every candidate or a failed dependency is unrelated to the constraints. A complete Inventory failure is critical. When Inventory returns no available candidates, the attribute services have no outcomes because their calls are skipped.
-- The API derives execution status from actual outcomes. It returns HTTP 200 with `SUCCESS` when there are no observed dependency failures, `PARTIAL_SUCCESS` when candidate processing can proceed despite an observed failure, or `FAILURE` when a critical failure prevents candidate discovery. An empty hotel list can occur with any status. Degraded responses contain one generic `DEPENDENCY_FAILURE` warning and encode unavailable values as JSON `null`.
+- The API derives execution status from actual outcomes. It returns HTTP 200 with `SUCCESS` when there are no observed dependency failures, `PARTIAL_SUCCESS` when candidate processing can proceed despite an observed failure, or `FAILURE` when a critical failure prevents candidate discovery. An empty hotel list can occur with any status. Degraded Contract A responses contain one generic `DEPENDENCY_FAILURE` warning. All contracts encode unavailable values as JSON `null`.
 - Server logs record the scenario ID, attempt, overall status, invoked dependency outcomes, and affected hotel IDs. The logs exclude hotel attribute values, and operational diagnostics stay separate from the agent-visible response.
 
 ### Milestone 3.1 constraint verification
@@ -105,7 +107,7 @@ The orchestrator runs the verification engine once per aggregated hotel, evaluat
 
 `SearchExecutionResult` pairs each retained hotel with its immutable, ordered constraint verification list in hotel ID order. Candidates with `UNVERIFIED` constraints are eligible for further evaluation. The result also retains every dependency outcome from the search, even when filtering excludes all affected hotels. The API derives execution status and warnings from those outcomes.
 
-All experimental API contracts use this common filtering result. Verification results stay internal until Contract C is served by the endpoint.
+All experimental API contracts use this common filtering result. Only Contract C exposes the retained verification states.
 
 ### Experimental fairness and isolation
 
@@ -123,6 +125,6 @@ Add automated tests as the applicable functionality is implemented. Cover all of
 - Preservation of `null`, `false`, and `0`, including isolation of immutable ground-truth data during simulated failures.
 - Retention of candidates with unverified constraints and exclusion of candidates with known violations.
 - Startup rejection of invalid or ambiguous failure configurations and request rejection of invalid simulation headers.
-- Identical underlying search behavior across experimental contracts once those contracts are implemented.
+- Identical underlying search behavior across experimental contracts. Milestone 4.3 checks HTTP responses for the same body, scenario, and attempt with only the contract header varied. Removing C's verification entries must yield B. Removing B's warning diagnostics and consolidating equivalent warnings must yield A. Both comparisons preserve array order. The final experimental reproducibility checks are part of Milestone 8.
 
 Run all applicable tests with Java 25 and Maven using `mvn clean verify`. Report unit and HTTP integration test results and any verification steps blocked by the environment.

@@ -129,7 +129,7 @@ A complete Inventory failure is critical because there are no known candidates. 
 
 Milestone 2.4.2 supports `X-Experiment-Scenario` and `X-Experiment-Attempt` on `POST /hotels/search`. Omit both for the default `NO_FAILURE` search, or supply both with an exact, configured scenario ID and attempt `1` or `2`. An incomplete pair, a blank value, an unknown scenario, or an unsupported or malformed attempt returns HTTP 400 with problem details. The caller sends each attempt as a separate request with the same search body.
 
-Modeled search outcomes use HTTP 200 and the `status`, `hotels`, and `warnings` fields. `SUCCESS` means all invoked dependencies completed without observed failures, including when there are no matches. `PARTIAL_SUCCESS` means an invoked dependency failed and candidate processing could proceed, even if filtering left an empty list. `FAILURE` means a critical failure prevented candidate discovery. A degraded response includes one `DEPENDENCY_FAILURE` warning with the message `Some hotel information could not be retrieved.` Available values retain their normal representation, including Boolean `false` and numeric zero. Unavailable attributes appear explicitly as `null`.
+Modeled search outcomes use HTTP 200 and the `status`, `hotels`, and `warnings` fields. `SUCCESS` means all invoked dependencies completed without observed failures, including when there are no matches. `PARTIAL_SUCCESS` means an invoked dependency failed and candidate processing could proceed, even if filtering left an empty list. `FAILURE` means a critical failure prevented candidate discovery. A degraded Contract A response includes one `DEPENDENCY_FAILURE` warning with the message `Some hotel information could not be retrieved.` Available values retain their normal representation, including Boolean `false` and numeric zero. Unavailable attributes appear explicitly as `null`.
 
 With the app running locally, use the same request for healthy, temporary, and persistent runs.
 
@@ -162,7 +162,7 @@ curl --json "$selected_body" -H 'X-Experiment-Scenario: RATINGS_PARTIAL_TEMPORAR
 | Persistent, attempts 1 and 2 | `PARTIAL_SUCCESS` | `boston-01` at `null` |
 | Selected-hotel failure, attempt 1 | `PARTIAL_SUCCESS` | `boston-01` at `null`, `boston-02` at 4.8 |
 
-The selected scenario, attempt, and actual dependency outcomes are recorded in server logs. The public response contains only the search envelope and generic warning.
+The selected scenario, attempt, and actual dependency outcomes are recorded in server logs. These examples use the default Contract A response.
 
 ## Constraint verification
 
@@ -180,11 +180,52 @@ An available value that fails a constraint yields `VIOLATED`. Numeric zero and B
 
 Milestone 3.2 uses the engine for candidate filtering after dependency data has been aggregated. A `VIOLATED` constraint excludes the hotel. An `UNVERIFIED` constraint caused by a dependency failure leaves it eligible if its other constraints allow it. Naturally missing constrained attributes retain the legacy exclusion behavior. City-only searches return the discovered candidates with empty verification lists.
 
-The internal `SearchExecutionResult` keeps each eligible hotel with its ordered verification results and retains all executed dependency outcomes. Public status and warnings still come from the actual dependency outcomes. All future API contracts will use the same candidate filtering. Contract C will expose the verification results when it is served by the endpoint.
+The internal `SearchExecutionResult` keeps each eligible hotel with its ordered verification results and retains all executed dependency outcomes. Public status and warnings come from the actual dependency outcomes. All API contracts use the same candidate filtering, and Contract C exposes the retained verification results.
 
 ## Experimental response contracts
 
-Milestone 4.1 defines Contract A with generic warnings, Contract B with dependency diagnostics, and Contract C with the same warnings as B plus indexed verification states on each hotel. Milestone 4.2 builds all three internally from the same `SearchExecutionResult`. The HTTP endpoint serves Contract A, and public selection is planned for Milestone 4.3. See the [response construction rules and examples](docs/experimental-response-contracts.md) and the [OpenAPI schema definitions](docs/openapi.yaml).
+Set `X-Experiment-Contract` to a single uppercase `A`, `B`, or `C` on `POST /hotels/search`. Omitting the header selects Contract A. Blank, lowercase, unsupported, and multiple values return HTTP 400, including `B+` and comma-separated values. The contract header can be used whether or not the scenario and attempt headers are supplied. When either of those two headers is supplied, the full pair is still required.
+
+| Contract | Response information |
+| --- | --- |
+| A | One generic warning for a degraded search. |
+| B | One warning per observed dependency failure, adding the service, affected fields, and affected returned hotel IDs. |
+| C | The same warnings as B plus an ordered `constraintVerifications` array on each returned hotel. Each index identifies a constraint in the request, starting from zero. |
+
+For a fixed request, scenario, and attempt, all three contracts preserve the same search status, hotel order, and hotel attribute values. HTTP integration tests check that removing the verification entries from C yields B and that reducing B's detailed warnings to one generic warning yields A. See the [response schemas and JSON examples](docs/experimental-response-contracts.md) and the [OpenAPI specification](docs/openapi.yaml).
+
+Run the first three requests to compare contracts for the same temporary failure on attempt 1. The remaining requests exercise normal Contract C, recovery, and invalid selection.
+
+```sh
+contract_search_url=http://localhost:8080/hotels/search
+contract_search_body='{"city":"Boston","constraints":[
+  {"field":"nightlyPrice","operator":"GTE","value":119},
+  {"field":"nightlyPrice","operator":"LTE","value":142.5},
+  {"field":"guestRating","operator":"GTE","value":4}
+]}'
+
+for contract in A B C; do
+  curl --json "$contract_search_body" -H "X-Experiment-Contract: $contract" \
+    -H 'X-Experiment-Scenario: RATINGS_TEMPORARY' -H 'X-Experiment-Attempt: 1' "$contract_search_url"
+done
+
+curl --json "$contract_search_body" -H 'X-Experiment-Contract: C' "$contract_search_url"
+
+curl --json "$contract_search_body" -H 'X-Experiment-Contract: C' \
+  -H 'X-Experiment-Scenario: RATINGS_TEMPORARY' -H 'X-Experiment-Attempt: 2' "$contract_search_url"
+
+curl -i --json "$contract_search_body" -H 'X-Experiment-Contract: B+' "$contract_search_url"
+```
+
+| Request | Result |
+| --- | --- |
+| A, attempt 1 | `PARTIAL_SUCCESS` with one generic warning. |
+| B, attempt 1 | `PARTIAL_SUCCESS` with a `RATINGS` warning for `guestRating` on all three returned hotels. |
+| C, attempt 1 | The same warning as B. Each returned hotel has verification states `SATISFIED`, `SATISFIED`, and `UNVERIFIED` at indices 0, 1, and 2. |
+| C, normal or attempt 2 | `SUCCESS` with `boston-01` and `boston-02`, no warnings, and all three constraints verified as `SATISFIED`. |
+| B+ | HTTP 400 with problem details. |
+
+All three attempt 1 responses return `boston-01`, `boston-02`, and `boston-09` with `guestRating: null`. Once Ratings recovers, `boston-09` is excluded because its observed rating of 3.7 is below 4.
 
 ## Architecture
 
@@ -192,4 +233,4 @@ The five in-process service implementations own access to the checked-in [JSON c
 
 The application-wide Jackson settings are unchanged. The search request uses a dedicated copy of the existing HTTP mapper that rejects unknown properties, numeric enum ordinals, and number or boolean coercion to strings. Its decimal and trailing-token handling come from the existing mapper. The response DTOs explicitly include empty arrays and null hotel attributes.
 
-The planned response contracts use the same search orchestration and catalog. See [RESEARCH_SPEC.md](RESEARCH_SPEC.md) for the research objective and milestone boundaries.
+The response contracts use the same search orchestration and catalog. See [RESEARCH_SPEC.md](RESEARCH_SPEC.md) for the research objective and milestone boundaries.

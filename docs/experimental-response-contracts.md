@@ -1,10 +1,10 @@
 # Experimental hotel search response contracts
 
-Milestone 4.1 defines the response models for Contracts A, B, and C. `POST /hotels/search` serves Contract A today. Contract B and C examples describe planned responses. The formal schemas are in the [OpenAPI specification](openapi.yaml).
+Milestone 4.1 defines the response models for Contracts A, B, and C. In Milestone 4.2, `HotelSearchResponseBuilder` constructs all three internally from a `SearchExecutionResult`. `POST /hotels/search` serves Contract A today. Public contract selection is planned for Milestone 4.3. The formal schemas are in the [OpenAPI specification](openapi.yaml).
 
 Every contract uses the same search status, hotel attributes, and ordering. Each adds information to the previous contract. Unavailable attributes appear as JSON `null`. Observed `false` and zero values retain their usual representation, and empty collections appear as `[]`.
 
-All three examples use `nightlyPrice EQ 119`, `guestRating GTE 4`, and `freeWifi EQ true`, in that order. Ratings is unavailable for the returned Boston hotel.
+All three examples use `nightlyPrice EQ 119`, `guestRating GTE 4`, and `freeWifi EQ true`, in that order. On attempt 1 of `RATINGS_PARTIAL_TEMPORARY`, Ratings is unavailable for `boston-01` and `boston-03`. The latter is filtered out by price, so only `boston-01` appears in the response and the warning.
 
 ## Contract A
 
@@ -37,7 +37,7 @@ The current response includes a generic degradation warning.
 
 ## Contract B
 
-Each dependency warning adds details to the generic warning. Hotel attributes and the response envelope follow Contract A.
+The builder emits one warning per failed dependency in execution order. A dependency contributes a warning only when its execution outcome is `PARTIAL_FAILURE` or `FAILURE`. Hotel attributes and the response envelope follow Contract A.
 
 ```json
 {
@@ -73,7 +73,15 @@ Each dependency warning adds details to the generic warning. Hotel attributes an
 | `message` | The generic warning message used by Contract A. |
 | `service` | The dependency that experienced the failure. |
 | `affectedFields` | An array of exact public hotel field names, such as `guestRating` or `nightlyPrice`. |
-| `affectedHotelIds` | An array containing the affected hotel IDs that appear in the response. If filtering removes all affected hotels, the warning still appears with an empty array. |
+| `affectedHotelIds` | The intersection of the dependency's unavailable hotel IDs and the returned hotel IDs, in returned-hotel order. If filtering removes all affected hotels, the warning still appears with an empty array. |
+
+| Service | `affectedFields` in response order |
+| --- | --- |
+| `INVENTORY` | `id`, `name`, `city` |
+| `PRICING` | `nightlyPrice` |
+| `RATINGS` | `guestRating` |
+| `AMENITIES` | `freeWifi`, `parking`, `breakfast` |
+| `CANCELLATION` | `freeCancellation` |
 
 ## Contract C
 
@@ -112,9 +120,11 @@ Contract C uses Contract B warnings and adds `constraintVerifications` to each f
 }
 ```
 
-`constraintIndex` is the zero-based position of the constraint in the original request. Here, index `1` refers to `guestRating GTE 4`. Repeated constraints have separate indices. The array appears on each returned hotel, including healthy searches, and contains `[]` for city-only requests. Returned hotels have only `SATISFIED` and `UNVERIFIED` states because filtering excludes hotels with violations.
+`constraintIndex` is the zero-based position of the constraint in the original request. Here, index `1` refers to `guestRating GTE 4`. The builder copies each stored verification state in request order, so repeated constraints have separate indices. The array appears on each returned hotel, including healthy searches, and contains `[]` for city-only requests. Returned hotels have only `SATISFIED` and `UNVERIFIED` states because filtering excludes hotels with violations.
 
 ## Cross-contract equivalence
 
 - Removing `service`, `affectedFields`, and `affectedHotelIds` from Contract B warnings and consolidating identical generic warnings yields Contract A.
 - Removing `constraintVerifications` from each Contract C hotel yields Contract B, preserving hotel and warning order and content.
+
+Response-builder tests check both projections using JSON built from the same internal result. Search status is determined from the actual dependency outcomes for every contract.

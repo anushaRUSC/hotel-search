@@ -16,7 +16,7 @@ The study uses individual constraints on the six existing hotel attributes. Comp
 
 Contract C adds a `constraintVerifications` array to each hotel. Each entry contains a zero-based `constraintIndex` into the original request and a `state`. The array follows request order and is empty for city-only searches. All three contracts share the same search status, hotel attributes, and hotel order. See the [response contract definitions](docs/experimental-response-contracts.md) for examples and equivalence rules and [Experimental fairness and isolation](#experimental-fairness-and-isolation) for the shared controls.
 
-Milestone 4.1 defines response models for all three contracts. The current search endpoint serves Contract A. Contracts B and C will become selectable in a later milestone.
+Milestone 4.1 defines the response models. Milestone 4.2 constructs all three contracts from the same `SearchExecutionResult`, sharing status and hotel attribute mapping. Contracts B and C use identical warnings built from actual dependency failures and list only affected hotels that survive filtering. Contract C copies the retained verification states using their request positions. The endpoint serves Contract A, and public selection is planned for Milestone 4.3.
 
 ## Architecture
 

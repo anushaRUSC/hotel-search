@@ -184,7 +184,7 @@ The internal `SearchExecutionResult` keeps each eligible hotel with its ordered 
 
 ## Experimental response contracts
 
-Milestone 4.1 defines Contract A with generic warnings, Contract B with dependency diagnostics, and Contract C with the same warnings as B plus indexed verification states on each hotel. The current endpoint serves Contract A. See the [response contract examples and equivalence rules](docs/experimental-response-contracts.md) and the [OpenAPI schema definitions](docs/openapi.yaml).
+Milestone 4.1 defines Contract A with generic warnings, Contract B with dependency diagnostics, and Contract C with the same warnings as B plus indexed verification states on each hotel. Milestone 4.2 builds all three internally from the same `SearchExecutionResult`. The HTTP endpoint serves Contract A, and public selection is planned for Milestone 4.3. See the [response construction rules and examples](docs/experimental-response-contracts.md) and the [OpenAPI schema definitions](docs/openapi.yaml).
 
 ## Architecture
 

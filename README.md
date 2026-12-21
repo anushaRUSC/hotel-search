@@ -180,7 +180,11 @@ An available value that fails a constraint yields `VIOLATED`. Numeric zero and B
 
 Milestone 3.2 uses the engine for candidate filtering after dependency data has been aggregated. A `VIOLATED` constraint excludes the hotel. An `UNVERIFIED` constraint caused by a dependency failure leaves it eligible if its other constraints allow it. Naturally missing constrained attributes retain the legacy exclusion behavior. City-only searches return the discovered candidates with empty verification lists.
 
-The internal `SearchExecutionResult` keeps each eligible hotel with its ordered verification results and retains all executed dependency outcomes. Public status and warnings still come from the actual dependency outcomes. All future API contracts will use the same candidate filtering. Milestone 4 will expose the verification results through Contract C.
+The internal `SearchExecutionResult` keeps each eligible hotel with its ordered verification results and retains all executed dependency outcomes. Public status and warnings still come from the actual dependency outcomes. All future API contracts will use the same candidate filtering. Contract C will expose the verification results when it is served by the endpoint.
+
+## Experimental response contracts
+
+Milestone 4.1 defines Contract A with generic warnings, Contract B with dependency diagnostics, and Contract C with the same warnings as B plus indexed verification states on each hotel. The current endpoint serves Contract A. See the [response contract examples and equivalence rules](docs/experimental-response-contracts.md) and the [OpenAPI schema definitions](docs/openapi.yaml).
 
 ## Architecture
 

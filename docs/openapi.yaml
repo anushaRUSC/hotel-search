@@ -187,6 +187,85 @@ components:
       properties:
         code: {type: string}
         message: {type: string}
+    ContractBSearchResponse:
+      type: object
+      description: Planned Contract B response with dependency-specific warnings. The current endpoint serves Contract A.
+      additionalProperties: false
+      required: [status, hotels, warnings]
+      properties:
+        status:
+          $ref: '#/components/schemas/SearchStatus'
+        hotels:
+          type: array
+          items:
+            $ref: '#/components/schemas/HotelResult'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependencyWarning'
+    DependencyWarning:
+      description: A generic search warning augmented with the dependency and affected data.
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/SearchWarning'
+        - type: object
+          required: [service, affectedFields, affectedHotelIds]
+          properties:
+            service:
+              type: string
+              enum: [INVENTORY, PRICING, RATINGS, AMENITIES, CANCELLATION]
+            affectedFields:
+              type: array
+              description: Exact public hotel field names affected by this dependency failure.
+              items:
+                type: string
+                enum: [id, name, city, nightlyPrice, guestRating, freeWifi, parking, breakfast, freeCancellation]
+            affectedHotelIds:
+              type: array
+              description: Affected hotel IDs present in the response. Empty when none of the affected hotels are returned.
+              items: {type: string}
+    ContractCSearchResponse:
+      type: object
+      description: Planned Contract C response with Contract B warnings and per-hotel constraint verification. The current endpoint serves Contract A.
+      additionalProperties: false
+      required: [status, hotels, warnings]
+      properties:
+        status:
+          $ref: '#/components/schemas/SearchStatus'
+        hotels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractCHotelResult'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependencyWarning'
+    ContractCHotelResult:
+      description: A flat hotel result with ordered constraint verification entries.
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/HotelResult'
+        - type: object
+          required: [constraintVerifications]
+          properties:
+            constraintVerifications:
+              type: array
+              description: One entry per constraint in request order, including on successful searches. Empty for a city-only search.
+              items:
+                $ref: '#/components/schemas/ConstraintVerificationResult'
+    ConstraintVerificationResult:
+      type: object
+      additionalProperties: false
+      required: [constraintIndex, state]
+      properties:
+        constraintIndex:
+          type: integer
+          minimum: 0
+          description: Zero-based position in the original request's constraints array.
+        state:
+          type: string
+          enum: [SATISFIED, UNVERIFIED]
+          description: Returned hotels have these states. The search excludes hotels with violated constraints.
     ValidationProblem:
       type: object
       required: [status]

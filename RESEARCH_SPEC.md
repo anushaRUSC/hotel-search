@@ -11,10 +11,12 @@ The study uses individual constraints on the six existing hotel attributes. Comp
 | Contract | Information returned when a dependency fails |
 | --- | --- |
 | A | A generic failure indication |
-| B | The failed dependency, the generic dependency failure reason, and the affected fields |
-| C | Everything in Contract B plus an explicit verification state for each requested constraint |
+| B | Everything in Contract A plus the failed service, affected fields, and affected hotel IDs that appear in the response |
+| C | Everything in Contract B plus explicit verification states for each hotel's requested constraints |
 
-Contract C will add a `constraintVerification` array with one entry per requested constraint, in request order. Each entry will contain the complete constraint definition (`field`, `operator`, and `value`) and its `state`. See [Experimental fairness and isolation](#experimental-fairness-and-isolation) for the controls shared by all three contracts.
+Contract C adds a `constraintVerifications` array to each hotel. Each entry contains a zero-based `constraintIndex` into the original request and a `state`. The array follows request order and is empty for city-only searches. All three contracts share the same search status, hotel attributes, and hotel order. See the [response contract definitions](docs/experimental-response-contracts.md) for examples and equivalence rules and [Experimental fairness and isolation](#experimental-fairness-and-isolation) for the shared controls.
+
+Milestone 4.1 defines response models for all three contracts. The current search endpoint serves Contract A. Contracts B and C will become selectable in a later milestone.
 
 ## Architecture
 
@@ -103,7 +105,7 @@ The orchestrator runs the verification engine once per aggregated hotel, evaluat
 
 `SearchExecutionResult` pairs each retained hotel with its immutable, ordered constraint verification list in hotel ID order. Candidates with `UNVERIFIED` constraints are eligible for further evaluation. The result also retains every dependency outcome from the search, even when filtering excludes all affected hotels. The API derives execution status and warnings from those outcomes.
 
-All experimental API contracts will use this common filtering result. Verification results stay internal in Milestone 3.2. Milestone 4 will expose them through Contract C.
+All experimental API contracts use this common filtering result. Verification results stay internal until Contract C is served by the endpoint.
 
 ### Experimental fairness and isolation
 
